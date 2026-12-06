@@ -1,0 +1,24 @@
+{
+  "title": "GumballZ workshop",
+  "location": "Montréal",
+  "published": false,
+  "revision": 0,
+  "temperature": -4.25,
+  "notes": null,
+  "lines": [
+    "first\nsecond",
+    "A \"quoted\" string",
+    "🌊"
+  ],
+  "assets": [
+    {
+      "id": 1,
+      "type": "PNG"
+    },
+    {
+      "id": 2,
+      "type": "PDF",
+      "tags": []
+    }
+  ]
+}
