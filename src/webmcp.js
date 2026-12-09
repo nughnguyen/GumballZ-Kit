@@ -121,10 +121,13 @@ export function useWebMcpTool(definition, execute) {
       if (active.aborted) return { status: 'cancelled' };
       try {
         const input = validateArgs(args, definition.inputSchema);
-        return await handler.current(input, active);
+        const output = await handler.current(input, active);
+        return output && typeof output === 'object' && output.status === 'error'
+          ? { isError: true, ...output }
+          : output;
       } catch (error) {
         if (active.aborted) return { status: 'cancelled' };
-        return { status: 'error', ...textResult(error?.message ?? 'Tool execution failed.') };
+        return { status: 'error', isError: true, ...textResult(error?.message ?? 'Tool execution failed.') };
       }
     }
     void (async () => {
@@ -134,7 +137,10 @@ export function useWebMcpTool(definition, execute) {
         if (!controller.signal.aborted) console.warn(`${APP_NAME} WebMCP registration failed:`, definition.name, error);
       }
     })();
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      try { context.unregisterTool?.(definition.name); } catch { /* AbortSignal already unregistered. */ }
+    };
   }, [definition]);
 }
 
