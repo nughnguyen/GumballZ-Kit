@@ -65,6 +65,7 @@ export function suggestions(file) {
     return ['video-trimmer', 'video-to-gif', 'video-frames', 'file-inspector'];
   }
   if (name.endsWith('.zip')) return ['zip-browser', 'zip-tool', 'file-inspector'];
+  if (/\.(tex|latex)$/.test(name)) return ['latex-editor', 'word-counter', 'text-cleaner'];
   if (/\.(txt|md|log)$/.test(name)) return ['word-counter', 'markdown-editor', 'text-cleaner'];
   return ['file-inspector', 'file-hash', 'zip-create', 'base64'];
 }

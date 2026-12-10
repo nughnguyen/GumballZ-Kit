@@ -33,6 +33,8 @@ const workspaces = {
   'json-formatter': () => import('./json-studio.jsx').then(module => ({ Component: module.JsonStudio })),
   'json-studio': () => import('./json-studio.jsx').then(module => ({ Component: module.JsonStudio })),
   'keyboard-tester': () => import('./keyboard-tester.jsx').then(module => ({ Component: module.KeyboardTester })),
+  'latex-editor': () => import('./latex-editor.jsx').then(module => ({ Component: module.LatexEditor })),
+  'scientific-calculator-pro': () => import('./scientific-calculator-pro.jsx').then(module => ({ Component: module.ScientificCalculatorPro })),
   'pdf-viewer': () => import('./pdf-workspace.jsx').then(module => ({ Component: module.PdfReader })),
   'pdf-presentation': () => import('./pdf-workspace.jsx').then(module => ({ Component: module.PdfReader })),
   'pdf-editor': () => import('./pdf-editor.jsx').then(module => ({ Component: module.PdfEditor })),

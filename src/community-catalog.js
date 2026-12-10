@@ -130,6 +130,7 @@ const entries = {
     ['subtitle-fps-retime', 'Subtitle Frame Rate Retime', 'Scale subtitle timestamps from one frame rate to another'],
     ['readability-score', 'Readability Score', 'Estimate four standard readability scores for English prose'],
     ['keyword-density', 'Keyword Density', 'Count phrase matches and their share of the text'],
+    ['latex-editor', 'LaTeX Editor', 'Write LaTeX documents and math equations, preview typeset output, and export HTML or PDF locally'],
   ],
   pdf: [
     ['base64-to-pdf', 'Base64 to PDF', 'Decode Base64 text or a PDF data URL into a downloadable PDF'],
@@ -169,6 +170,7 @@ const entries = {
     ['grade-calculator', 'Weighted Grade Calculator', 'Calculate a grade from assignment scores and relative weights'],
     ['gpa-calculator', 'GPA Calculator', 'Calculate credit-weighted GPA on a custom grade scale'],
     ['random-team-maker', 'Random Team Maker', 'Shuffle participants into teams with balanced sizes'],
+    ['scientific-calculator-pro', 'Scientific Calculator Pro', 'Full scientific calculator with trig, logs, powers, roots, factorials, nCr, nPr, memory and history'],
   ],
   business: [
     ['meeting-cost-calculator', 'Meeting Cost Calculator', 'Estimate meeting cost from duration, rate and number of participants'],

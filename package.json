@@ -52,6 +52,7 @@
     "jsonrepair": "^3.15.0",
     "jsqr": "^1.4.0",
     "jszip": "^3.10.2",
+    "katex": "^0.19.1",
     "libphonenumber-js": "^1.13.18",
     "lossless-json": "^4.3.4",
     "lucide-react": "^1.87.0",
