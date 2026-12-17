@@ -23,6 +23,7 @@ This document defines how new tools and features must be added to this repositor
 4. **Build & static route generation:**
    - `npm run build` runs `vite build && node scripts/build-routes.js`, which generates static `dist/tools/<slug>/index.html`, `sitemap.xml`, `robots.txt`, and `llms.txt`.
    - Update `scripts/build-routes.js` (`llms.txt`) only when agent discovery behavior or WebMCP connector guidance changes. This fork removed the Copy AI prompt (`src/agent-prompt.js` deleted) — do not recreate it.
+5. **Update Settings → Changelog before every push to any branch.** Include `src/changelog.js` in the commits being pushed, even for fixes, documentation, tests, or maintenance. Summarize the changes in plain language. Append to the current UTC day's `notes` or prepend a new dated entry if needed. Keep one entry per day, newest first. List each new tool slug exactly once in `tools` on its release date. For updates to existing tools, use only `notes`.
 
 ## 3. WebMCP Standards (Required for Every Tool)
 
@@ -50,7 +51,11 @@ Every tool in GumballZ must work seamlessly with native WebMCP (`document.modelC
 - **Preserve Origin Trial metadata:**
   - Keep `GUMBALLZ_WEBMCP_ORIGIN_TRIAL_TOKEN` injection intact in `vite.config.js` so `scripts/build-routes.js` propagates `<meta http-equiv="origin-trial">` to all generated routes and unflagged Chrome 149–162 runs WebMCP automatically on the public site.
 
-## 4. Verification Checklist Before Pushing to `main`
+## 4. Verification Before Pushing
+
+**Every push:** Review the outgoing changes against `src/changelog.js` and confirm the update is committed. Run `node --test qa/changelog.test.js` to check dates and tool coverage. Check the notes manually too, since the test cannot detect missing descriptions of fixes or improvements.
+
+**Additional checks for `main`**
 
 1. Run `git diff --check` and `npm run build`; verify `dist/tools/<slug>/index.html` and updated route counts are generated cleanly.
 2. Verify in real Chrome via `chrome-devtools-mcp --categoryExperimentalWebmcp` (pass `--chromeArg=--enable-features=WebMCP` for `localhost`; unflagged Chrome works on the live Origin Trial domain):

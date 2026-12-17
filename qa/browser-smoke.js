@@ -71,6 +71,11 @@ async function archive(name, entries) {
   return new File([zipSync(Object.fromEntries(Object.entries(entries).map(([path, text]) => [path, strToU8(text)])))], name);
 }
 async function pdfFixtures(png) {
+  const marked = await PDFDocument.create();
+  const markedPage = marked.addPage();
+  for (const Subtype of ['Stamp','Watermark','Text']) {
+    markedPage.node.addAnnot(marked.context.register(marked.context.obj({ Type:'Annot', Subtype, Rect:[10,10,70,30] })));
+  }
   const extra = await PDFDocument.create();
   const page = extra.addPage();
   const font = await extra.embedFont(StandardFonts.Helvetica);
@@ -99,6 +104,7 @@ async function pdfFixtures(png) {
   const layer = table.context.register(table.context.obj({ Type:'OCG', Name:PDFHexString.fromText('Workshop overlay') }));
   table.catalog.set(PDFName.of('OCProperties'), table.context.obj({ OCGs:[layer], D:{ Order:[layer], OFF:[layer] } }));
   return {
+    marked: new File([await marked.save()], 'marked.pdf', { type: 'application/pdf' }),
     attached: new File([await extra.save()], 'form.pdf', { type: 'application/pdf' }),
     tables: new File([await table.save()],'bookmarked-tables.pdf',{type:'application/pdf'}),
     docx: await archive('workshop.docx', {
@@ -172,6 +178,7 @@ export async function makeBrowserFixtures() {
     'jwt-generator': { password },
     'jwt-inspect': { input: jwt, secret: password },
     'markdown-to-pdf': { text: '# Heading\n\n- Markdown content' },
+    'pdf-watermark-remover': { files: [generated.marked], remove: '1:2' },
     'pdf-annotate': { message: 'A workshop note' },
     'pdf-attach-files': { attachments: [json] },
     'pdf-attachments': { files: [attached] },
@@ -303,6 +310,11 @@ export async function verifyBrowserResult(slug, result, fixtures) {
     if (item.blob?.type === 'application/pdf' && !['pdf-protect','pdf-change-password','pdf-restrict'].includes(slug)) {
       const parsed = await PDFDocument.load(await item.blob.arrayBuffer());
       assert(parsed.getPageCount() >= 1, 'PDF has no pages');
+      if (slug === 'pdf-watermark-remover') {
+        const annotations = parsed.getPage(0).node.Annots();
+        const types = annotations.asArray().map((_,i) => annotations.lookup(i).get(PDFName.of('Subtype')).toString());
+        assert(types.join(',') === '/Stamp,/Text', 'Removal must preserve the other annotations.');
+      }
       if (slug === 'pdf-merge') assert(parsed.getPageCount() === 4, 'Merged page count mismatch');
       if (slug === 'pdf-unlock') assert(parsed.getPageCount() === 3, 'Unlocked page count mismatch');
       if (slug === 'cbz-to-pdf') assert(parsed.getPageCount() === 2 && parsed.getPage(0).getWidth() === 480 &&

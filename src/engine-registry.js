@@ -1,4 +1,5 @@
 const loaders = {
+  study: () => import('./engines/study.js').then(module => module.study),
   visual: () => import('./engines/visual.js').then(module => module.visual),
   pdf: () => import('./engines/pdf.js').then(module => module.pdf),
   calculators: () => import('./engines/calculators.js').then(module => module.calculators),
@@ -15,6 +16,7 @@ const categoryEngines = {
   security: 'filesSecurity', social: 'visual', text: 'text', utilities: 'calculators',
 };
 const specialCases = Object.fromEntries(Object.entries({
+  study: ['regression-calculator', 'probability-distributions', 'graphql-formatter', 'svg-motion-generator', 'word-cloud', 'citation-generator', 'debt-payoff-planner', 'function-plotter', 'matrix-vector-calculator', 'quiz-maker', 'worksheet-generator', 'visa-days-counter'],
   visual: [
     'background-generator','batch-images','color-blindness-simulator','css-noise-generator',
     'css-pattern-generator','exif-remover','exif-viewer','font-inspector','font-pairing',
@@ -27,6 +29,8 @@ const specialCases = Object.fromEntries(Object.entries({
 }).flatMap(([engine, slugs]) => slugs.map(slug => [slug, engine])));
 
 const workspaces = {
+  'flashcard-studio': () => import('./flashcard-studio.jsx').then(module => ({ Component: module.FlashcardStudio })),
+  'image-object-remover': () => import('./object-remover.jsx').then(module => ({ Component: module.ObjectRemover })),
   '3d-model-viewer': () => import('./model-workspace.jsx').then(module => ({ Component: module.ModelWorkspace })),
   'image-layer-editor': () => import('./image-layer-workspace.jsx').then(module => ({ Component: module.ImageLayerWorkspace })),
   'csv-studio': () => import('./csv-studio.jsx').then(module => ({ Component: module.CsvStudio })),

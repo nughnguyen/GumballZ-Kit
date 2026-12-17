@@ -1971,6 +1971,32 @@ export const pdf = {
     area('bookmarks','Bookmark titles, pages or URLs, and optional children as JSON',
       '[{"title":"Start","page":1}]'),
   ], (pdf,values) => writeBookmarks(pdf, JSON.parse(values.bookmarks))),
+  'pdf-watermark-remover': single([
+    pagesField(), textField('remove','Inspect first, then enter IDs to remove (e.g. 1:2, 3:1). Leave blank to inspect.'),
+  ], async values => {
+    const pdf = await readPdf(values.files)
+    const selected = new Set(values.remove.trim().split(/[,\s]+/).filter(Boolean))
+    const found = []
+    for (const index of selectPages(values,pdf)) {
+      const annotations = pdf.getPage(index).node.Annots()
+      if (!annotations) continue
+      // Walk backwards so removing an annotation cannot change another selected ID.
+      for (let position = annotations.size()-1; position >= 0; position--) {
+        const annotation = annotations.lookupMaybe(position,PDFDict)
+        const subtype = annotation?.lookup(matchName('Subtype'))?.toString()
+        if (!['/Stamp','/Watermark'].includes(subtype)) continue
+        const id = (index+1)+':'+(position+1)
+        const rect = annotation.lookup(matchName('Rect'))?.toString() || ''
+        const label = annotation.lookup(matchName('Contents'))?.decodeText?.()?.slice(0,100) || ''
+        const remove = selected.delete(id)
+        found.push([id,subtype.slice(1),rect,label,remove ? 'Removed' : 'Kept'].join('  '))
+        if (remove) annotations.remove(position)
+      }
+    }
+    if (selected.size) throw new Error('Unknown selection. Inspect the selected pages and use the listed page:annotation IDs.')
+    const report = found.length ? 'ID · type · bounds · label · result\n'+found.join('\n') : 'No selectable stamp or watermark annotations here. Marks embedded in page artwork cannot be removed.'
+    return [{text:report}, ...(values.remove.trim() ? await finish(pdf,values.files[0],'cleaned') : [result('original.pdf',values.files[0])])]
+  }),
   'pdf-remove-annotations': edits('annotations-removed',[
     pagesField(),select('types','Remove annotation types',['Markup','Links','Markup and links']),
   ], (pdf,values) => {

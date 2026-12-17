@@ -378,6 +378,23 @@ async function checkModel(call) {
 async function checkWorkspace(context, native, { slug }, fixtures) {
   const call = (args, review) => nativeCall(context, native, args, review);
   if (slug === 'json-formatter' || slug === 'json-studio') await checkJson(call);
+  else if (slug === 'flashcard-studio') {
+    assertStatus(await call({action:'Start', input:'Question one | Answer one'}));
+    await waitFor(() => read('h2') === 'Question one', 'Flashcard did not appear.');
+    assertStatus(await call({action:'Reveal'}));
+    await waitFor(() => main().innerText.includes('Answer one'), 'Answer did not appear.');
+    assertStatus(await call({action:'Remembered'}));
+    await waitFor(() => main().innerText.includes('All caught up'), 'Review was not scheduled.');
+  } else if (slug === 'image-object-remover') {
+    assertStatus(await call({brush:12}), 'needs_input');
+    setControls(query('input[type="file"]'), [fixtures.png]);
+    const canvas = await waitFor(() => query('canvas[aria-label]')?.clientWidth && query('canvas[aria-label]'), 'Photo did not load.');
+    const rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(new PointerEvent('pointerdown', {pointerId:1, bubbles:true, clientX:rect.left+rect.width/2, clientY:rect.top+rect.height/2}));
+    await waitFor(() => !button('Fill selection').disabled, 'Brush did not paint.');
+    assertStatus(await call({action:'Fill'}));
+    await waitFor(() => read('[role="status"]')?.includes('Selection filled'), 'Photo was not updated.');
+  }
   else if (slug === 'csv-studio') await checkCsv(call);
   else if (slug.startsWith('pdf-')) await checkPdf(slug, call, fixtures);
   else if (slug === 'qr-scanner') await checkQr(call);

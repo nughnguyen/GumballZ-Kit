@@ -93,6 +93,8 @@ const llms = [
   '',
   'In a WebMCP-capable session, use the connector’s native WebMCP commands (`list_webmcp_tools` and `execute_webmcp_tool`, or exposed `webmcp_*` tools) or `getTools()` / `executeTool()` on `document.modelContext ?? navigator.modelContext`. On the homepage, call `find_tools` to search the catalog and `open_tool` to open a workspace in the same tab, then re-list tools (take a fresh snapshot or navigate directly to the returned tool URL if the connector does not refresh dynamically) and inspect the registered `inputSchema`. Ask the user to select files and enter credentials in the workspace.',
   '',
+  'Only at the user’s request, call `raise_issue` on any page with `title`, `description`, optional `kind` (`tool_request`, `bug`, or `general`) and optional public `reference_url`. Omit private details. On `needs_review`, leave the editable draft for the user to review and submit on GitHub. No issue has been posted.',
+  '',
   '## Start here',
   '',
   markdownLink(home),

@@ -36,9 +36,11 @@ function cleanPage(pixels, appearance) {
     for (let x = 0; x < width; x++) {
       const left = Math.max(0, x - radius), right = Math.min(width, x + radius + 1);
       const local = sum[bottom * pitch + right] - sum[top * pitch + right] - sum[bottom * pitch + left] + sum[top * pitch + left];
-      const threshold = Math.max(56, local / ((right - left) * (bottom - top)) - 14);
+      const background = local / ((right - left) * (bottom - top));
       const offset = (y * width + x) * 4;
-      data[offset] = data[offset + 1] = data[offset + 2] = data[offset] < threshold ? 0 : 255;
+      data[offset] = data[offset + 1] = data[offset + 2] = appearance === 'Whiten paper'
+        ? data[offset] * 265 / Math.max(56, background)
+        : data[offset] < Math.max(56, background - 14) ? 0 : 255;
     }
   }
 }

@@ -25,6 +25,7 @@ The audit compares each supplied site with GumballZ's original 546 routes and th
 | [JSON Render](https://jsonrender.com/) | 43 tool URLs. Articles and navigation are excluded. |
 | [IT Tools](https://it-tools.tech/) | 86 live tool routes matched the official deployed source tag. |
 | [Toolgantry](https://toolgantry.com/) | 81 English tools, 56 translated equivalents, and two English guides. Optional live URL checks rely on its server. |
+| [DailyTray](https://dailytray.vercel.app/tools) | 213 distinct tool URLs in its directory and sitemap. Forms and presets often share a route. Of these URLs, 54 have an exact slug match in GumballZ. |
 
 ## Implemented in this expansion
 
@@ -55,3 +56,29 @@ The original inventory is recorded separately. Community routes and descriptions
 - More document and geographic formats, drag-and-drop diagram authoring, and richer local font and document inspection.
 - More media codecs and editing, advanced CSS and developer utilities, calculators, and browser-compatible alternatives to tools with a service dependency.
 - Broader on-device text, image, and audio models, including multilingual OCR and transcription.
+
+## Implemented from the JellyKit and DailyTray shortlist
+
+This batch adds 15 tools, extends Document Scanner and CSV Charts, and makes HEIC Converter searchable by its common conversion name.
+
+### JellyKit
+
+- **Image Object Remover.** Brush over an object in a user-owned image and fill from surrounding pixels. [Reference](https://jellykit.site/tools/image-watermark-remover/)
+- **PDF Watermark Remover.** Inspect stamp and watermark annotations by page and ID, then preview a cleaned copy. Flattened marks and page content are preserved. [Reference](https://jellykit.site/tools/pdf-watermark-remover/)
+- **HEIC to JPG search alias.** Make the existing batch HEIC Converter discoverable by this name. [Existing tool](https://gumballz-tools.vercel.app/tools/heic-converter/)
+
+### DailyTray
+
+| Priority | Candidate | Implemented scope |
+|---|---|---|
+| High | [Function Plotter](https://dailytray.vercel.app/tools/graph-plotter) | Plot Cartesian functions with a value table and image export. Polar and parametric curves can follow. CSV Charts already plots supplied data points. |
+| High | [Matrix and Vector Calculator](https://dailytray.vercel.app/tools/matrix-vector-calculator) | Calculate determinants, inverse, rank, row reduction and vector products. |
+| High | [Scan Cleanup](https://dailytray.vercel.app/tools/document-cleanup) | Use paper whitening, uneven-background cleanup and black-and-white presets to Document Scanner. |
+| High | [Regression Calculator](https://dailytray.vercel.app/tools/regression-calculator) | Fit paired data and show the equation, R² and residuals. The existing CSV scatter plot covers visualization. |
+| Medium | [Probability Distributions](https://dailytray.vercel.app/tools/probability-distributions) | Calculate probabilities and quantiles for common distributions to complement descriptive statistics. |
+| Medium | [Citation and Bibliography Builder](https://dailytray.vercel.app/tools/citation-generator) | Format single-author book metadata into common citation styles and export BibTeX locally. |
+| Medium | [Debt Payoff Planner](https://dailytray.vercel.app/tools/debt-payoff-planner) | Compare snowball and avalanche strategies across multiple balances. The existing Loan Calculator models a single loan. |
+| Medium | [Flashcard Studio](https://dailytray.vercel.app/tools/flashcards) | Create printable decks with spaced repetition and local import and export. |
+| Medium | [Data Visualization Extensions](https://dailytray.vercel.app/tools/data-charts-studio) | Extend CSV Charts with a heatmap preset. Word clouds are a separate text-visualization workflow. |
+
+Also implemented [local GraphQL formatting](https://dailytray.vercel.app/tools/graphql-formatter), [SVG animation](https://dailytray.vercel.app/tools/svg-motion-generator), [printable quizzes](https://dailytray.vercel.app/tools/quiz-maker), [worksheet generation](https://dailytray.vercel.app/tools/worksheet-generator), and [rolling 90-in-180-day stay calculations](https://dailytray.vercel.app/tools/visa-days-counter). SVG motion uses built-in shapes and labels. Quizzes and arithmetic worksheets export printable HTML with answer keys.

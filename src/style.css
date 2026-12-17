@@ -426,3 +426,34 @@ pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; fo
 @media (max-width: 560px) {
   .calc-pro-keypad { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.deck-print { display: none; }
+@media print {
+  body:has(.deck-print) *:not(:has(.deck-print), .deck-print, .deck-print *) { display: none !important; }
+  .deck-print { display: block; color: black; background: white; }
+  .deck-print > div { display: grid; grid-template-columns: repeat(2, 1fr); break-inside: avoid; border: 1px dashed; }
+  .deck-print > div > * { padding: 1.5rem; overflow-wrap: anywhere; }
+  .deck-print span { border-left: 1px dashed; }
+}
+
+.sidebar-footer button.nav-link { width: 100%; background: transparent; }
+.modal > .empty, .tool-request { margin-top: 14px; overflow: auto; }
+.tool-request { padding: 4px; font-size: .88rem; }
+.tool-request .form-actions { flex-wrap: wrap; }
+.tool-request button:disabled { cursor: not-allowed; }
+
+.changelog { margin-top: 20px; }
+.changelog .section-title { margin-bottom: 4px; flex-wrap: wrap; }
+.changelog .badge { background: var(--gumballz-mint); color: var(--gumballz-ink); padding: 5px 8px; border-radius: 4px; }
+.changelog article { position: relative; margin-left: 6px; border-left: 2px solid var(--rule); padding: 0 0 24px 20px; }
+.changelog article:first-of-type { margin-top: 24px; }
+.changelog article:last-child { padding-bottom: 0; border-color: transparent; }
+.changelog article::before { content: ''; position: absolute; top: 4px; left: -7px; width: 8px; height: 8px; background: var(--surface); border: 2px solid var(--ink); border-radius: 50%; }
+.changelog article:first-of-type::before { background: var(--yellow); }
+.changelog h3 { margin-top: 5px; font-size: 1.08rem; }
+.changelog p { color: var(--muted); font-size: .9rem; }
+.changelog .btn, .changelog details { margin-top: 12px; }
+.changelog summary { cursor: pointer; font-size: .86rem; font-weight: 750; }
+.changelog ul { columns: 2 215px; margin-top: 8px; }
+.changelog li { break-inside: avoid; }
+.changelog li a { display: inline-block; font-size: .85rem; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }

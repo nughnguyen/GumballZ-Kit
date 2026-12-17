@@ -1,5 +1,6 @@
 const entries = {
   images: [
+    ['image-object-remover', 'Image Object Remover', 'Brush over small objects and fill them from surrounding pixels in your photo.'],
     ['image-auto-trim', 'Trim Transparent Image Edges', 'Crop transparent padding using an alpha threshold'],
     ['image-compress-to-size', 'Compress Image to a Target Size', 'Encode JPEG or WebP under a file size limit'],
     ['png-chunk-inspector', 'PNG Chunk Inspector', 'Inspect PNG chunks, offsets and CRC checksums'],
@@ -7,7 +8,7 @@ const entries = {
     ['png-alpha-channel', 'PNG Alpha Channel', 'Extract, flatten or invert a still PNG’s transparency'],
     ['apng-maker', 'Animated PNG Maker', 'Make an APNG from still PNGs with individual frame durations and loop settings'],
     ['apng-extract-frames', 'Animated PNG Frame Extractor', 'Export composited APNG frames and their timing and loop settings'],
-    ['heic-converter', 'HEIC Converter', 'Convert HEIC or HEIF images to JPEG, PNG or WebP'],
+    ['heic-converter', 'HEIC Converter', 'Batch convert HEIC to JPG, PNG or WebP, including HEIF to JPEG'],
     ['image-ocr', 'Image OCR to Text', 'Recognize English text in images on your device'],
     ['tiff-converter', 'TIFF Converter', 'Convert a selected TIFF page to PNG, JPEG or WebP'],
     ['mozjpeg-optimizer', 'MozJPEG Optimizer', 'Re-encode images as JPEG with MozJPEG compression controls'],
@@ -18,12 +19,14 @@ const entries = {
     ['png-dpi-editor', 'PNG DPI Editor', 'Change PNG print resolution metadata without re-encoding pixels'],
     ['image-vectorizer', 'Image Vectorizer', 'Trace a raster image into SVG paths'],
     ['image-perspective-crop', 'Document Perspective Crop', 'Straighten a photo of a document using its four corner coordinates'],
-    ['document-scanner', 'Document Scanner', 'Detect visible page edges in photos and export straightened PNG pages or one PDF'],
+    ['document-scanner', 'Document Scanner', 'Scan cleanup, paper whitening and page edge detection for straightened PNG pages or one PDF'],
     ['image-color-background-remover', 'Remove Solid Image Background', 'Remove connected background color starting at the edges'],
     ['person-background-remover', 'Person Background Remover', 'Separate people from a photo background and export a transparent PNG or mask'],
     ['image-layer-editor', 'Image Layer Editor', 'Stack images or open a raster PSD, edit layers and masks, then export PNG or PSD'],
   ],
   data: [
+    ['regression-calculator', 'Regression Calculator', 'Fit a straight line to paired data and inspect R² and residuals.'],
+    ['probability-distributions', 'Probability Distributions', 'Calculate cumulative probabilities, upper tails and quantiles for common distributions.'],
     ['json-to-jsonl', 'JSON to JSON Lines', 'Export a JSON array with one value per line'],
     ['jsonl-to-json', 'JSON Lines to JSON', 'Convert JSONL or NDJSON into a JSON array'],
     ['csv-to-jsonl', 'CSV to JSON Lines', 'Export one JSON object per CSV record'],
@@ -81,6 +84,7 @@ const entries = {
     ['benchmark-comparison', 'Benchmark Comparison', 'Compare medians, means and percentile timings from two sets of runs'],
   ],
   developer: [
+    ['graphql-formatter', 'GraphQL Formatter', 'Format GraphQL queries, mutations, fragments and schemas locally.'],
     ['cron-expression-parser', 'Cron Expression Parser', 'Validate and explain a five-field cron expression or named schedule'],
     ['token-counter', 'Token Counter', 'Count plain-text tokens locally with o200k_base, cl100k_base, or p50k_base'],
     ['cron-next-run-calculator', 'Cron Next Run Calculator', 'Calculate upcoming cron runs in a chosen time zone'],
@@ -113,6 +117,7 @@ const entries = {
     ['mac-address-parser', 'MAC Address Parser', 'Normalize MAC addresses and inspect assignment and group flags'],
   ],
   design: [
+    ['svg-motion-generator', 'SVG Motion Generator', 'Animate SVG shapes and labels with looping motion and export an animated SVG.'],
     ['css-filter-generator', 'CSS Filter Generator', 'Preview CSS color and blur filters and download the generated stylesheet'],
     ['css-gradient-text-generator', 'CSS Gradient Text Generator', 'Preview gradient text and export CSS with a solid-color fallback'],
     ['3d-model-viewer', '3D Model Viewer', 'Preview GLB, OBJ, or STL models and inspect their geometry in your browser'],
@@ -123,6 +128,8 @@ const entries = {
     ['css-clip-path-generator', 'CSS Clip Path Generator', 'Generate polygon, circle, ellipse or inset clip paths'],
   ],
   text: [
+    ['word-cloud', 'Word Cloud', 'Visualize frequent words as a downloadable word cloud.'],
+    ['citation-generator', 'Citation and Bibliography Builder', 'Create APA, MLA and Chicago drafts for single-author books and export BibTeX.'],
     ['subtitle-time-shifter', 'Subtitle Time Shifter', 'Shift SRT or WebVTT subtitle cues forward or backward'],
     ['srt-to-vtt', 'SRT to WebVTT', 'Convert SubRip timings and captions into a WebVTT file'],
     ['vtt-to-srt', 'WebVTT to SRT', 'Convert WebVTT timings and captions into a SubRip file'],
@@ -133,6 +140,7 @@ const entries = {
     ['latex-editor', 'LaTeX Editor', 'Write LaTeX documents and math equations, preview typeset output, and export HTML or PDF locally'],
   ],
   pdf: [
+    ['pdf-watermark-remover', 'PDF Watermark Remover', 'Inspect and remove selected stamp and watermark annotations in your PDFs. Flattened marks stay intact.'],
     ['base64-to-pdf', 'Base64 to PDF', 'Decode Base64 text or a PDF data URL into a downloadable PDF'],
     ['pdf-verify-signatures', 'Verify PDF Digital Signatures', 'Check supported digital signatures against signed PDF bytes and report revision coverage'],
     ['pdf-layers', 'PDF Layers', 'Inspect optional-content groups and save new default layer visibility'],
@@ -165,6 +173,12 @@ const entries = {
     ['xlsx-to-pdf', 'Excel Sheet to Text PDF', 'Export cell values from one Excel sheet to a PDF'],
   ],
   utilities: [
+    ['function-plotter', 'Function Plotter', 'Graph Cartesian functions of x and download the plot and value table.'],
+    ['matrix-vector-calculator', 'Matrix and Vector Calculator', 'Find determinant, inverse, rank, RREF, dot and cross products.'],
+    ['flashcard-studio', 'Flashcard Studio', 'Study with spaced repetition, print cards and import or export a local deck.'],
+    ['quiz-maker', 'Printable Quiz Maker', 'Turn questions and answers into a printable quiz and a separate answer key.'],
+    ['worksheet-generator', 'Worksheet Generator', 'Generate printable arithmetic practice with an answer key.'],
+    ['visa-days-counter', 'Visa Days Counter', 'Check stays against a rolling 90-in-180-day limit, counting arrival and departure.'],
     ['time-unit-converter', 'Time Unit Converter', 'Convert nanoseconds through centuries using Gregorian averages for calendar units'],
     ['fuel-economy-converter', 'Fuel Economy Converter', 'Convert US MPG, imperial MPG, liters per 100 km and other fuel economy units'],
     ['grade-calculator', 'Weighted Grade Calculator', 'Calculate a grade from assignment scores and relative weights'],
@@ -173,9 +187,11 @@ const entries = {
     ['scientific-calculator-pro', 'Scientific Calculator Pro', 'Full scientific calculator with trig, logs, powers, roots, factorials, nCr, nPr, memory and history'],
   ],
   business: [
+    ['debt-payoff-planner', 'Debt Payoff Planner', 'Compare debt snowball and avalanche schedules with a fixed monthly budget.'],
     ['meeting-cost-calculator', 'Meeting Cost Calculator', 'Estimate meeting cost from duration, rate and number of participants'],
   ],
   media: [
+    ['video-privacy-cleaner', 'Video Privacy Cleaner', 'Remove audio, GPS, device details, dates and other video metadata without re-encoding. All removals default to on. Compare container tags before and after. Track names, subtitles and data tracks are always dropped.'],
     ['audio-to-mp3', 'Audio and Video to MP3', 'Encode audio or a supported video soundtrack as MP3'],
     ['audio-bpm-detector', 'Audio BPM Detector', 'Estimate tempo and the first beat from an audio recording'],
     ['audio-noise-gate', 'Audio Noise Gate', 'Reduce audio below a threshold while preserving its length'],

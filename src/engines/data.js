@@ -558,8 +558,35 @@ export const data = {
     const entries = dedupe ? [...new Map(cleaned.map(row => [JSON.stringify(row), row])).values()] : cleaned;
     return table(Papa, [header, ...entries]);
   }, [flag('trim', 'Trim cells', true), flag('dedupe', 'Remove duplicate rows', true), flag('empty', 'Remove empty rows', true)]),
-  'csv-chart': csv(([header, ...records], { label, value }) => {
-    const x = getColumn(header, label), y = getColumn(header, value);
+  'csv-chart': csv(async ([header, ...records], { label, value, chart }) => {
+    const x = getColumn(header, label);
+    if (chart === 'Heatmap') {
+      const columns = value.split(',').map(key => getColumn(header,key.trim()));
+      if (!records.length || columns.length > 24 || records.length > 200) throw new Error('Use 1–200 rows and up to 24 numeric columns.');
+      const cells = records.map(row => columns.map(i => row[i]?.trim() ? Number(row[i]) : NaN));
+      const values = cells.flat();
+      if (!values.every(Number.isFinite)) throw new Error('Fill each heatmap cell with a number.');
+      const min = Math.min(...values), max = Math.max(...values);
+      const canvas = document.createElement('canvas');
+      canvas.width = 190+columns.length*120; canvas.height = 65+records.length*36;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.font = '15px system-ui'; ctx.fillStyle = '#1a2030';
+      ctx.fillText(header[x],12,32,160);
+      columns.forEach((col,i) => ctx.fillText(header[col],190+i*120,32,100));
+      cells.forEach((row,j) => {
+        const top = 48+j*36;
+        ctx.fillStyle = '#1a2030'; ctx.fillText(records[j][x],12,top+22,160);
+        row.forEach((n,i) => {
+          const t = max === min ? .5 : (n-min)/(max-min);
+          ctx.fillStyle = 'hsl(224 65% '+(96-66*t)+'%)';
+          ctx.fillRect(180+i*120,top,118,34);
+          ctx.fillStyle = t>.56 ? 'white' : '#121626'; ctx.fillText(String(n),190+i*120,top+22,100);
+        });
+      });
+      return [{name:'heatmap.png',blob:await new Promise(resolve=>canvas.toBlob(resolve))}];
+    }
+    const y = getColumn(header, value);
     const points = records.slice(0, 100).map(row => [row[x], Number(row[y])]).filter(([,n]) => Number.isFinite(n));
     if (!points.length) throw new Error('Choose a numeric column.');
     const canvas = document.createElement('canvas');
@@ -576,7 +603,7 @@ export const data = {
       context.fillStyle = '#191911'; context.fillText(String(n), 710, row + 12, 75);
     });
     return new Promise(resolve => canvas.toBlob(blob => resolve([{ name: 'chart.png', blob }]), 'image/png'));
-  }, [area('label', 'Label column', 'name'), area('value', 'Value column', 'quantity')]),
+  }, [pick('chart','Chart type',['Bar','Heatmap']),area('label', 'Label column', 'name'), area('value', 'Value column (comma-separated for heatmap)', 'quantity')]),
   'csv-duplicates': csv(([header, ...records], _, Papa) => {
     const seen = new Set(), duplicate = [];
     for (const row of records) { const key = JSON.stringify(row); if (seen.has(key)) duplicate.push(row); else seen.add(key); }

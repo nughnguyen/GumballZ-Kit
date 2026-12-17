@@ -3,7 +3,7 @@ import { allTools, toolUrl } from '../src/catalog.js';
 const assert = (condition, message) => {
   if (!condition) throw new Error(message);
 };
-const rootTools = ['find_tools', 'open_tool'];
+const rootTools = ['find_tools', 'open_tool', 'raise_issue'];
 const decode = value => typeof value === 'string' ? JSON.parse(value) : value;
 
 export async function runWebMcpSmoke() {
@@ -19,6 +19,19 @@ export async function runWebMcpSmoke() {
   assert(search.tools[0].slug === 'json-formatter', 'Catalog search missed the exact match.');
   assert((await call('find_tools', {})).total === allTools.length, 'Incomplete tool catalog.');
   assert((await call('open_tool', { slug: '__proto__' })).status === 'error', 'Unknown slug accepted.');
+  const draft = { kind: 'tool_request', title: 'Sample tool', description: 'Describe a local workflow.' };
+  const invalid = await call('raise_issue', { ...draft, reference_url: 'https://user:pass@example.org/' });
+  assert(invalid.status === 'error' && invalid.isError, 'Issue accepted a URL containing credentials.');
+  const staged = await call('raise_issue', draft);
+  assert(staged.status === 'needs_review', 'Issue did not return for user review.');
+  assert((await call('find_tools', {})).total === allTools.length, 'Issue review blocked subsequent calls.');
+  assert((await call('raise_issue', { ...draft, title: 'Replacement' })).status === 'busy', 'Draft overwritten.');
+  const form = document.querySelector('form.tool-request');
+  assert(form?.querySelector('textarea').value === draft.description, 'Description missing from issue draft.');
+  assert(new FormData(form).get('title') === '[Tool request] ' + draft.title, 'Issue title mismatch.');
+  form.querySelector('[aria-label="Browser agent request"] button').click();
+  await new Promise(resolve => setTimeout(resolve, 30));
+  assert(!document.querySelector('form.tool-request'), 'Cancel left the draft open.');
   for (const [index, catalog] of allTools.entries()) {
     const response = await call('open_tool', { slug: catalog.slug });
     const name = catalog.slug.replaceAll('-', '_');
@@ -48,5 +61,5 @@ export async function runWebMcpSmoke() {
     controller.abort();
     await request.catch(() => {});
   }
-  return { registeredRoutes: allTools.length, verified: ['catalog', 'lifecycle', 'formatter', 'private output', 'HTTP review'] };
+  return { registeredRoutes: allTools.length, verified: ['catalog', 'issue review', 'lifecycle', 'formatter', 'private output', 'HTTP review'] };
 }

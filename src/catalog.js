@@ -24,6 +24,7 @@ export const quickActions = [
 
 const bySlug = new Map();
 const descriptions = {
+  'csv-chart': 'Plot CSV bar charts or a numeric heatmap from pasted data or a local table.',
   'json-flatten': 'Flatten nested JSON into dot-path keys or JSON Pointers.',
   'json-unflatten': 'Rebuild nested JSON from dot-path keys or JSON Pointers.',
   'unicode-inspector': 'Inspect code points, UTF-8 bytes, UTF-16 code units and character types.',
@@ -42,15 +43,17 @@ export const toolUrl = slug => `/tools/${slug}/`;
 
 export function suggestions(file) {
   const name = file.name.toLowerCase();
+  if (/\.(gql|graphql)$/.test(name)) return ['graphql-formatter'];
+  if (name.endsWith('.cards.json')) return ['flashcard-studio', 'json-formatter'];
   if (/\.(glb|obj|stl)$/.test(name)) return ['3d-model-viewer', 'file-inspector'];
   if (/\.hei[cf]s?$/.test(name) || /^image\/hei[cf]/.test(file.type)) return ['heic-converter', 'image-ocr', 'image-resize'];
   if (/\.tiff?$/.test(name)) return ['tiff-converter', 'image-convert', 'image-ocr'];
   if (/\.(qoi|jxl)$/.test(name)) return ['image-convert', 'image-resize', 'image-ocr'];
   if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|avif|svg|bmp|ico)$/.test(name)) {
-    return ['photo-editor', 'image-compress', 'image-convert', 'image-resize'];
+    return ['photo-editor', 'image-object-remover', 'image-compress', 'image-convert', 'image-resize'];
   }
   if (name.endsWith('.pdf') || file.type === 'application/pdf') {
-    return ['pdf-viewer', 'pdf-editor', 'pdf-merge', 'pdf-split', 'pdf-compress'];
+    return ['pdf-viewer', 'pdf-editor', 'pdf-merge', 'pdf-split', 'pdf-compress', 'pdf-watermark-remover'];
   }
   if (/\.(jsonl|ndjson)$/.test(name)) return ['jsonl-to-json', 'jsonl-to-csv', 'json-formatter'];
   if (/\.json$/.test(name) || file.type === 'application/json') {
@@ -61,7 +64,10 @@ export function suggestions(file) {
   if (file.type.startsWith('audio/') || /\.(wav|mp3|ogg|flac|m4a)$/.test(name)) {
     return ['audio-trimmer', 'audio-converter', 'audio-waveform', 'file-inspector'];
   }
-  if (file.type.startsWith('video/') || /\.(mp4|webm|mov)$/.test(name)) {
+  if (/\.(mp4|m4v|webm|mov|mkv)$/.test(name) || ['video/mp4','video/quicktime','video/webm','video/x-matroska'].includes(file.type)) {
+    return ['video-privacy-cleaner', 'video-trimmer', 'video-to-gif', 'video-frames', 'file-inspector'];
+  }
+  if (file.type.startsWith('video/')) {
     return ['video-trimmer', 'video-to-gif', 'video-frames', 'file-inspector'];
   }
   if (name.endsWith('.zip')) return ['zip-browser', 'zip-tool', 'file-inspector'];

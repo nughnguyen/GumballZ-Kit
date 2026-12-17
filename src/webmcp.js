@@ -203,6 +203,17 @@ const catalogOpen = toolDefinition({ slug: 'open-tool', name: 'Open tool' }, {
   slug: textInput('Exact tool slug returned by find_tools.', 60),
 }, { required: ['slug'], description: `Open a ${APP_NAME} tool workspace in this tab. The workspace registers its callable WebMCP tool when it is ready.` });
 
+const raiseIssue = toolDefinition({ slug: 'raise-issue', name: 'Draft a GitHub issue' }, {
+  kind: choiceInput('Issue type. Defaults to general.', ['general', 'bug', 'tool_request']),
+  title: textInput('Short issue title or requested tool name.', 100),
+  description: textInput('Public description. For bugs include reproduction steps and expected and actual behavior. Omit private data.', 1000),
+  reference_url: textInput('Optional public HTTP or HTTPS reference without credentials.', 500),
+}, {
+  required: ['title', 'description'],
+  description: `Draft a ${APP_NAME} GitHub issue only when requested. Returns needs_review immediately. The user must review the draft and submit it on GitHub.`,
+  review: true,
+});
+
 function waitForWorkspace(name, signal) {
   const context = document.modelContext ?? navigator.modelContext;
   if (!context?.getTools || !context.addEventListener || signal.aborted) return Promise.resolve(false);
@@ -228,7 +239,20 @@ function waitForWorkspace(name, signal) {
   });
 }
 
-export function useCatalogWebMcp(base, currentPath, navigate) {
+export function useCatalogWebMcp(base, currentPath, navigate, stageIssue, draftOpen) {
+  useWebMcpTool(raiseIssue, ({ kind = 'general', title, description, reference_url = '' }) => {
+    const reference = reference_url.trim();
+    if (!title.trim() || /[\r\n]/.test(title) || !description.trim())
+      throw new Error('Provide a single-line title and a description.');
+    if (reference) {
+      const url = URL.parse(reference);
+      if (!url || !/^https?:\/\//.test(reference) || /\s/.test(reference) || url.username || url.password)
+        throw new Error('Provide a public http:// or https:// URL without credentials.');
+    }
+    if (!stageIssue({ kind, title: title.trim(), description: description.trim(), reference, agent: true }))
+      return { status: 'busy', message: 'A dialog is already open. Ask the user to finish or close it first.' };
+    return { status: 'needs_review', message: 'Draft ready. Nothing has been sent. Ask the user to review it, choose Continue to GitHub and submit the issue there.' };
+  });
   useWebMcpTool(catalogSearch, ({ query = '', category, page = 1 }) => {
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
     const matches = allTools.filter(tool => {
@@ -248,6 +272,8 @@ export function useCatalogWebMcp(base, currentPath, navigate) {
   useWebMcpTool(catalogOpen, async ({ slug }, signal) => {
     if (!Object.hasOwn(toolsBySlug, slug)) throw new Error('Unknown tool. Use find_tools to get valid slugs.');
     const path = toolUrl(slug);
+    if (draftOpen && path !== currentPath)
+      return { status: 'busy', message: 'Ask the user to finish or close the issue draft before navigating.' };
     if (path !== currentPath) navigate(path);
     const name = webMcpName(slug);
     const ready = await waitForWorkspace(name, signal);
