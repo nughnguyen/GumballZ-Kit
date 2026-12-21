@@ -1233,6 +1233,28 @@ export const pdf = {
     return pdfDigitalSignatures(requireFile(files), options)
   }),
 
+  'pdf-digital-signer': single([
+    select('certificateMode', 'Certificate source', [
+      'Generate local self-signed certificate',
+      'Use local PEM certificate + private key',
+    ]),
+    textField('signerName', 'Signer name (CN)', 'GumballZ Local Signer'),
+    textField('organization', 'Organization (optional)', ''),
+    textField('email', 'Email (optional)', ''),
+    textField('reason', 'Reason (optional)', 'Document approved'),
+    textField('location', 'Location (optional)', ''),
+    select('algorithm', 'Key algorithm (when generating)', ['ECDSA P-256 (SHA-256)', 'RSA-2048 (SHA-256)']),
+    numberField('validityDays', 'Certificate validity (days)', 365, 1, 3650),
+    { name: 'certificateFile', label: 'PEM X.509 certificate (.pem/.crt, optional)', type: 'file', accept: '.pem,.crt,.cer', required: false },
+    { name: 'privateKeyFile', label: 'PKCS#8 private key (.pem/.key, optional)', type: 'file', accept: '.pem,.key', required: false },
+    { name: 'visibleStamp', label: 'Place visible signature box on page', type: 'checkbox', default: true },
+    numberField('page', 'Stamp page number', 1, 1, 9999),
+    { name: 'exportCertificate', label: 'Also export generated public certificate (.pem)', type: 'checkbox', default: true },
+  ], async (values, options) => {
+    const { signPdfDigitally } = await import('./pdf-digital-signer.js')
+    return signPdfDigitally(requireFile(values.files), values, options)
+  }),
+
   'pdf-layers': single([
     select('operation','Action',['Inspect','Save layer defaults']),
     area('visibility','New visibility by layer ID (JSON object)','{}'),

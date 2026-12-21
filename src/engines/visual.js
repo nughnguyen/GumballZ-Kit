@@ -1,4 +1,21 @@
 import { videoPrivacy } from './video-privacy.js';
+import { universalAudioConverter, universalVideoConverter } from './media-converters.js';
+import { EQ_PRESETS, runAudioEqualizer } from './audio-eq.js';
+import { inspectAndExtractVideoTracks } from './media-tracks.js';
+import {
+  audioFormatKey,
+  changeVideoSpeed,
+  convertAudioFile,
+  convertOrEditVideo,
+  decodeAudioPreservingQuality,
+  encodeProcessedAudio,
+  encodeWavBuffer,
+  inspectMedia,
+  joinVideos,
+  replaceVideoAudio,
+  resampleAudioHighQuality,
+  videoContainerKey,
+} from './media-core.js';
 import { pngInspection } from './png-inspection.js';
 import { pngAlphaTool } from './png-alpha.js';
 import { apngTools } from './apng.js';
@@ -444,6 +461,8 @@ async function layeredPhoto(image, values) {
 
 export const visual = {
   'video-privacy-cleaner': videoPrivacy,
+  'universal-video-converter': universalVideoConverter,
+  'universal-audio-converter': universalAudioConverter,
   'png-alpha-channel': pngAlphaTool,
   ...apngTools,
   ...personSegmentation,
@@ -1461,13 +1480,14 @@ visual['gif-frames'] = {
   },
 };
 
-const audioFiles = (multiple = false) => pick('audio/*,video/*,.flac,.m4a,.mp3,.ogg,.wav', multiple, multiple ? 'Audio files' : 'Audio or video file');
-const videoFiles = pick('video/*,.m4v,.mkv,.webm', false, 'Video');
+const audioFiles = (multiple = false) => pick('audio/*,video/*,.flac,.m4a,.mp3,.ogg,.opus,.aac,.wav,.mka,.mp4,.mov,.webm,.mkv,.ts', multiple, multiple ? 'Audio files' : 'Audio or video file');
+const videoFiles = pick('video/*,.mp4,.m4v,.mov,.mkv,.webm,.ts', false, 'Video');
 const seconds = (name, label, initial = 0, max = 86400) => number(name, label + ' (seconds)', initial, 0, max, .01);
 const timeFields = [seconds('start', 'Start'), seconds('end', 'End (0 = end of file)')];
 const fadeFields = [seconds('fadeIn', 'Fade in'), seconds('fadeOut', 'Fade out')];
 const speed = number('speed', 'Speed multiplier', 1.25, .25, 4, .01);
 const sampleRateField = number('sampleRate', 'Output sample rate (0 = source)', 0, 0, 192000);
+const audioOutputFormat = choice('format', 'Output format', ['Keep original', 'WAV (lossless)', 'FLAC (lossless)', 'MP3', 'M4A (AAC)', 'OGG (Opus)']);
 
 function audioContext(options) {
   const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -1475,39 +1495,8 @@ function audioContext(options) {
   return new AudioContext(options);
 }
 
-function sourceAudioRate(buffer) {
-  const bytes = new Uint8Array(buffer);
-  const view = new DataView(buffer);
-  if (ascii(bytes, 0, 4) === 'RIFF' && ascii(bytes, 8, 4) === 'WAVE') {
-    for (let offset = 12; offset + 8 <= bytes.length;) {
-      const length = view.getUint32(offset + 4, true);
-      if (offset + 8 + length > bytes.length) break;
-      if (ascii(bytes, offset, 4) === 'fmt ' && length >= 16) return view.getUint32(offset + 12, true);
-      offset += 8 + length + (length % 2);
-    }
-  }
-  if (bytes.length >= 42 && ascii(bytes, 0, 4) === 'fLaC' && (bytes[4] & 127) === 0) {
-    return bytes[18] << 12 | bytes[19] << 4 | bytes[20] >> 4;
-  }
-}
-
-async function unpackAudio(file, requestedRate) {
-  const bytes = await file.arrayBuffer();
-  const rate = requestedRate ?? sourceAudioRate(bytes);
-  let ctx;
-  try { ctx = audioContext(rate >= 8000 && rate <= 192000 ? { sampleRate: rate } : undefined); }
-  catch { ctx = audioContext(); }
-  try {
-    let source;
-    try {
-      source = await ctx.decodeAudioData(bytes);
-    } catch {
-      throw new Error('The browser could not decode the audio in ' + file.name + '.');
-    }
-    return { rate: source.sampleRate, channels: Array.from({ length: source.numberOfChannels }, (_, i) => source.getChannelData(i)) };
-  } finally {
-    await ctx.close();
-  }
+function unpackAudio(file, requestedRate) {
+  return decodeAudioPreservingQuality(file, requestedRate || 0);
 }
 
 function audioClip(audio, values) {
@@ -1515,14 +1504,14 @@ function audioClip(audio, values) {
   const start = clamp(Math.round(numeric(values.start) * audio.rate), 0, length);
   const end = clamp(Math.round(numeric(values.end) * audio.rate) || length, start, length);
   if (end === start) throw new Error('The end time should be later than the start time.');
-  return { rate: audio.rate, channels: audio.channels.map(channel => channel.slice(start, end)) };
+  return { ...audio, rate: audio.rate, channels: audio.channels.map(channel => channel.slice(start, end)) };
 }
 
 function withGain(audio, values, gain = 1) {
   const length = audio.channels[0].length;
   const fadeIn = numeric(values.fadeIn) * audio.rate;
   const fadeOut = numeric(values.fadeOut) * audio.rate;
-  return { rate: audio.rate, channels: audio.channels.map(channel => Float32Array.from(channel, (value, index) =>
+  return { ...audio, rate: audio.rate, channels: audio.channels.map(channel => Float32Array.from(channel, (value, index) =>
     value * gain * Math.min(fadeIn ? index / fadeIn : 1, fadeOut ? (length - index - 1) / fadeOut : 1, 1))) };
 }
 
@@ -1536,103 +1525,69 @@ function resampleChannel(channel, length) {
 }
 
 function resampleAudio(audio, rate) {
-  if (!rate || rate === audio.rate) return audio;
-  const resultLength = Math.max(1, Math.round(audio.channels[0].length * rate / audio.rate));
-  return { rate, channels: audio.channels.map(channel => resampleChannel(channel, resultLength)) };
+  return resampleAudioHighQuality(audio, rate);
 }
 
-function encodeWav({ rate, channels }, format = '16-bit PCM') {
-  const bits = format === '32-bit float' ? 32 : format === '24-bit PCM' ? 24 : 16;
-  const length = channels[0].length;
-  const stride = bits / 8;
-  const block = stride * channels.length;
-  const bytes = new Uint8Array(44 + length * block);
-  const view = new DataView(bytes.buffer);
-  bytes.set(new TextEncoder().encode('RIFF'), 0);
-  bytes.set(new TextEncoder().encode('WAVEfmt '), 8);
-  bytes.set(new TextEncoder().encode('data'), 36);
-  view.setUint32(4, bytes.length - 8, true);
-  view.setUint32(16, 16, true);
-  view.setUint16(20, bits === 32 ? 3 : 1, true);
-  view.setUint16(22, channels.length, true);
-  view.setUint32(24, rate, true);
-  view.setUint32(28, rate * block, true);
-  view.setUint16(32, block, true);
-  view.setUint16(34, bits, true);
-  view.setUint32(40, length * block, true);
-  for (let i = 0, offset = 44; i < length; i++) {
-    for (const channel of channels) {
-      const sample = clamp(channel[i], -1, 1);
-      const maximum = 2 ** (bits - 1);
-      const int = Math.round(sample * (sample < 0 ? maximum : maximum - 1));
-      if (bits === 16) view.setInt16(offset, int, true);
-      if (bits === 24) {
-        bytes[offset] = int & 255;
-        bytes[offset + 1] = int >> 8 & 255;
-        bytes[offset + 2] = int >> 16 & 255;
-      }
-      if (bits === 32) view.setFloat32(offset, sample, true);
-      offset += stride;
-    }
-  }
-  return new Blob([bytes], { type: 'audio/wav' });
+function encodeWav(audio, format = '16-bit PCM') {
+  return encodeWavBuffer(audio, format);
 }
 
 function audioResult(name, audio, values = {}) {
+  const depth = values.depth && values.depth !== 'Match source' ? values.depth : (audio.source?.wavFormat || '16-bit PCM');
   const time = audio.channels[0].length / audio.rate;
-  return [{ name: name + '.wav', blob: encodeWav(audio, values.depth), preview: true,
-    text: time.toFixed(2) + ' s · ' + audio.rate.toLocaleString() + ' Hz · ' + audio.channels.length + ' channel(s)' }];
+  return [{ name: name + '.wav', blob: encodeWav(audio, depth), preview: true,
+    text: time.toFixed(2) + ' s · WAV (' + depth + ') · ' + audio.rate.toLocaleString() + ' Hz · ' + audio.channels.length + ' channel(s)' }];
 }
 
-function editAudio(fields, transform, suffix) {
+function editAudio(fields, transform, suffix, { includeFormat = true } = {}) {
   return {
-    fields: [audioFiles(), ...fields],
-    async run(values) {
+    fields: [audioFiles(), ...fields, ...(includeFormat ? [audioOutputFormat] : [])],
+    async run(values, { signal } = {}) {
       const [file] = filesOrThrow(values.files);
-      const output = await transform(await unpackAudio(file), values);
-      return audioResult(filename(file.name) + '-' + suffix, output, values);
+      const decoded = await unpackAudio(file);
+      const output = await transform(decoded, values);
+      const withSource = output.source ? output : { ...output, source: decoded.source };
+      if (!includeFormat) return audioResult(filename(file.name) + '-' + suffix, withSource, values);
+      const encoded = await encodeProcessedAudio(withSource, {
+        formatKey: audioFormatKey(values.format || 'Keep original'),
+        bitDepth: values.depth || 'Match source',
+        signal,
+      });
+      return [{ name: filename(file.name) + '-' + suffix + encoded.ext, blob: encoded.blob, preview: true, text: encoded.text }];
     },
   };
 }
-async function encodeMp3(channels, rate, bitrate, signal) {
-  signal?.throwIfAborted();
-  const worker = new Worker(new URL('./mp3-worker.js', import.meta.url), { type:'module' });
-  let onAbort;
-  try {
-    return await new Promise((resolve,reject) => {
-      onAbort = () => reject(signal.reason);
-      signal?.addEventListener('abort',onAbort,{once:true});
-      worker.onmessage = ({data}) => data.error ? reject(new Error(data.error)) : resolve(new Blob(data.chunks,{type:'audio/mpeg'}));
-      worker.onerror = event => reject(new Error(event.message || 'The MP3 worker could not start.'));
-      const payload = channels.map(channel => channel.slice());
-      worker.postMessage({channels:payload,rate,bitrate}, payload.map(channel => channel.buffer));
-    });
-  } finally {
-    if (onAbort) signal?.removeEventListener('abort',onAbort);
-    worker.terminate();
-  }
-}
 
 visual['audio-to-mp3'] = {
-  fields:[audioFiles(true), choice('rate','Sample rate (Hz)',['44100','48000']),
-    choice('bitrate','Bitrate (kbps)',['96','128','192','256','320'],'192'),
-    choice('channels','Output channels',['Original mono or stereo','Mono mix','First two channels'])],
-  async run(values, {signal} = {}) {
-    const rate = Number(values.rate), bitrate = Number(values.bitrate);
+  fields: [
+    audioFiles(true),
+    choice('rate', 'Sample rate (Hz)', ['Keep original', '48000', '44100', '32000', '24000', '22050']),
+    choice('bitrate', 'Bitrate (kbps)', ['Match source (or 320)', '320', '256', '192', '128', '96']),
+    choice('channels', 'Output channels', ['Original mono or stereo', 'Mono mix', 'First two channels']),
+  ],
+  async run(values, { signal } = {}) {
     const result = [];
     for (const file of filesOrThrow(values.files)) {
       signal?.throwIfAborted();
-      const audio = resampleAudio(await unpackAudio(file, rate), rate);
-      if (audio.channels.length > 2 && values.channels === 'Original mono or stereo') {
+      const info = await inspectMedia(file).catch(() => null);
+      if (info?.audio?.channels > 2 && values.channels === 'Original mono or stereo') {
         throw new Error('Choose a mono mix or first two channels for multichannel audio.');
       }
-      const channels = values.channels === 'Mono mix' && audio.channels.length > 1
-        ? [Float32Array.from(audio.channels[0], (_,index) => audio.channels.reduce((sum,channel) => sum + channel[index],0) / audio.channels.length)]
-        : audio.channels.slice(0,2);
-      const duration = channels[0].length / rate;
-      const blob = await encodeMp3(channels,rate,bitrate,signal);
-      result.push({name:filename(file.name) + '-converted.mp3',blob,preview:true,
-        text:duration.toFixed(2) + ' s · ' + rate.toLocaleString() + ' Hz · ' + bitrate + ' kbps · ' + channels.length + ' channel(s)'});
+      const channelsOpt = values.channels === 'Mono mix'
+        ? 'Mono (1 ch)'
+        : values.channels === 'First two channels'
+          ? 'Stereo (2 ch)'
+          : 'Keep original';
+      const qualityOpt = values.bitrate === 'Match source (or 320)' ? 'Match source / Maximum' : `${values.bitrate} kbps`;
+      const converted = await convertAudioFile(file, {
+        formatKey: 'mp3',
+        quality: qualityOpt,
+        sampleRate: values.rate || 'Keep original',
+        channels: channelsOpt,
+        mode: 'Auto (copy lossless if compatible)',
+        suffix: 'converted',
+      }, { signal });
+      result.push(...converted);
     }
     return result;
   },
@@ -1755,11 +1710,21 @@ visual['audio-inspector'] = {
   fields: [audioFiles()],
   async run(values) {
     const [file] = filesOrThrow(values.files);
-    const audio = await unpackAudio(file);
+    const [info, audio] = await Promise.all([inspectMedia(file).catch(() => null), unpackAudio(file)]);
     const { peak, rms } = stats(audio.channels);
-    const text = [file.name, file.type || 'Unknown container', file.size.toLocaleString() + ' bytes',
-      (audio.channels[0].length / audio.rate).toFixed(3) + ' seconds', audio.rate + ' Hz', audio.channels.length + ' channel(s)',
-      'Peak: ' + db(peak), 'RMS: ' + db(rms)].join('\n');
+    const container = info?.formatLabel || file.type || 'Unknown container';
+    const codecLine = info?.audio?.codec ? 'Codec: ' + info.audio.codec + (info.audio.isLossless ? ' (' + info.audio.bitDepth + '-bit lossless)' : info.audio.bitrate ? ' (' + Math.round(info.audio.bitrate / 1000) + ' kbps)' : '') : null;
+    const text = [
+      file.name,
+      container,
+      ...(codecLine ? [codecLine] : []),
+      file.size.toLocaleString() + ' bytes',
+      (audio.channels[0].length / audio.rate).toFixed(3) + ' seconds',
+      audio.rate.toLocaleString() + ' Hz',
+      audio.channels.length + ' channel(s)',
+      'Peak: ' + db(peak),
+      'RMS: ' + db(rms),
+    ].join('\n');
     return [{ ...await imageResult(drawWaveform(audio, {}), filename(file.name) + '-waveform', 'PNG'), text }];
   },
 };
@@ -1773,10 +1738,15 @@ visual['audio-waveform'] = {
 
 function mixChannels(audio, mode) {
   const [left, right = left] = audio.channels;
-  const mono = Float32Array.from(left, (value, i) => (value + right[i]) / 2);
+  const count = audio.channels.length;
+  const mono = Float32Array.from(left, (_, i) => {
+    let sum = 0;
+    for (let c = 0; c < count; c++) sum += audio.channels[c][i];
+    return sum / count;
+  });
   const outputs = { 'Mix to mono': [mono], 'Duplicate mono': [mono, mono], 'Swap left and right': [right, left],
     'Left channel': [left], 'Right channel': [right] };
-  return { rate: audio.rate, channels: outputs[mode] || [mono] };
+  return { ...audio, rate: audio.rate, channels: outputs[mode] || [mono] };
 }
 
 function changeTempo(audio, multiplier) {
@@ -1859,18 +1829,67 @@ function removeSilence(audio, values) {
   }) };
 }
 
+const depthRank = { '16-bit PCM': 1, '24-bit PCM': 2, '32-bit PCM': 3, '32-bit float': 4 };
+
 Object.assign(visual, {
-  'audio-trimmer': editAudio(timeFields, audioClip, 'trimmed'),
-  'extract-audio': editAudio([...timeFields, ...fadeFields], (audio, values) => withGain(audioClip(audio, values), values), 'audio'),
+  'audio-trimmer': {
+    fields: [audioFiles(), ...timeFields, audioOutputFormat],
+    async run(values, { signal } = {}) {
+      const [file] = filesOrThrow(values.files);
+      const start = numeric(values.start);
+      const end = numeric(values.end);
+      if (end > 0 && end <= start) throw new Error('The end time should be later than the start time.');
+      const trim = start > 0 || end > 0 ? { ...(start > 0 ? { start } : {}), ...(end > 0 ? { end } : {}) } : null;
+      return convertAudioFile(file, {
+        formatKey: audioFormatKey(values.format || 'Keep original'),
+        trim,
+        mode: 'Auto (copy lossless if compatible)',
+        suffix: 'trimmed',
+      }, { signal });
+    },
+  },
+  'extract-audio': {
+    fields: [
+      audioFiles(),
+      ...timeFields,
+      ...fadeFields,
+      choice('format', 'Output format', ['Keep original (lossless)', 'WAV (lossless)', 'FLAC (lossless)', 'MP3', 'M4A (AAC)', 'OGG (Opus)']),
+    ],
+    async run(values, { signal } = {}) {
+      const [file] = filesOrThrow(values.files);
+      const start = numeric(values.start);
+      const end = numeric(values.end);
+      const fadeIn = numeric(values.fadeIn);
+      const fadeOut = numeric(values.fadeOut);
+      if (end > 0 && end <= start) throw new Error('The end time should be later than the start time.');
+      if (fadeIn === 0 && fadeOut === 0) {
+        const trim = start > 0 || end > 0 ? { ...(start > 0 ? { start } : {}), ...(end > 0 ? { end } : {}) } : null;
+        return convertAudioFile(file, {
+          formatKey: audioFormatKey(values.format || 'Keep original (lossless)'),
+          trim,
+          mode: 'Auto (copy lossless if compatible)',
+          suffix: 'audio',
+        }, { signal });
+      }
+      const decoded = await unpackAudio(file);
+      const processed = withGain(audioClip(decoded, values), values);
+      const encoded = await encodeProcessedAudio({ ...processed, source: decoded.source }, {
+        formatKey: audioFormatKey(values.format || 'Keep original (lossless)'),
+        bitDepth: 'Match source',
+        signal,
+      });
+      return [{ name: filename(file.name) + '-audio' + encoded.ext, blob: encoded.blob, preview: true, text: encoded.text }];
+    },
+  },
   'audio-fade': editAudio([seconds('fadeIn', 'Fade in', 1), seconds('fadeOut', 'Fade out', 1)], withGain, 'faded'),
   'audio-volume': editAudio([number('gain', 'Gain (dB)', 3, -60, 30, .1), ...fadeFields],
     (audio, values) => withGain(audio, values, 10 ** (numeric(values.gain, 3) / 20)), 'volume'),
-  'audio-speed': editAudio([speed], (audio, values) => ({ rate: audio.rate, channels: audio.channels.map(channel =>
+  'audio-speed': editAudio([speed], (audio, values) => ({ ...audio, rate: audio.rate, channels: audio.channels.map(channel =>
     resampleChannel(channel, Math.max(1, Math.round(channel.length / numeric(values.speed, 1.25))))) }), 'speed'),
   'audio-tempo': editAudio([speed], (audio, values) => changeTempo(audio, numeric(values.speed, 1.25)), 'tempo'),
   'audio-pitch': editAudio([number('semitones', 'Shift (semitones)', 3, -24, 24, .1)], (audio, values) => {
     const shifted = changeTempo(audio, 2 ** (-numeric(values.semitones, 3) / 12));
-    return { rate: audio.rate, channels: shifted.channels.map((channel, i) => resampleChannel(channel, audio.channels[i].length)) };
+    return { ...audio, rate: audio.rate, channels: shifted.channels.map((channel, i) => resampleChannel(channel, audio.channels[i].length)) };
   }, 'pitch'),
   'reverse-audio': editAudio([], audio => ({ ...audio, channels: audio.channels.map(channel => Float32Array.from(channel).reverse()) }), 'reversed'),
   'normalize-audio': editAudio([number('target', 'Peak target (dBFS)', -1, -60, 0, .1)], (audio, values) => {
@@ -1881,29 +1900,39 @@ Object.assign(visual, {
     seconds('minimum', 'Minimum pause', .25)], removeSilence, 'no-silence'),
   'stereo-to-mono': editAudio([choice('mode', 'Channels', ['Mix to mono', 'Duplicate mono', 'Swap left and right', 'Left channel', 'Right channel'])],
     (audio, values) => mixChannels(audio, values.mode), 'channels'),
-  'audio-converter': editAudio([sampleRateField, choice('depth', 'WAV format', ['16-bit PCM', '24-bit PCM', '32-bit float'])],
-    (audio, values) => resampleAudio(audio, numeric(values.sampleRate)), 'converted'),
+  'audio-converter': editAudio(
+    [sampleRateField, choice('depth', 'WAV format', ['Match source', '16-bit PCM', '24-bit PCM', '32-bit PCM', '32-bit float'])],
+    (audio, values) => resampleAudio(audio, numeric(values.sampleRate)),
+    'converted',
+    { includeFormat: false },
+  ),
 });
 
 visual['audio-joiner'] = {
-  fields: [audioFiles(true), seconds('gap', 'Gap'), seconds('crossfade', 'Crossfade')],
-  async run(values) {
+  fields: [audioFiles(true), seconds('gap', 'Gap'), seconds('crossfade', 'Crossfade'), audioOutputFormat],
+  async run(values, { signal } = {}) {
     const files = filesOrThrow(values.files);
     const tracks = [];
     for (const file of files) tracks.push(await unpackAudio(file));
-    const rate = tracks[0].rate;
+    // Use the highest sample rate and highest bit depth across clips so no clip is downgraded.
+    const rate = Math.max(...tracks.map(track => track.rate));
     const count = Math.max(...tracks.map(track => track.channels.length));
+    const highestWavFormat = tracks.reduce((best, track) => {
+      const current = track.source?.wavFormat || '16-bit PCM';
+      return (depthRank[current] || 1) > (depthRank[best] || 1) ? current : best;
+    }, '16-bit PCM');
     const gap = Math.round(numeric(values.gap) * rate);
     const fade = gap > 0 ? 0 : Math.round(numeric(values.crossfade) * rate);
     let length = 0;
-    const layers = tracks.map(audio => {
-      const { channels } = resampleAudio(audio, rate);
+    const layers = [];
+    for (const audio of tracks) {
+      const { channels } = await resampleAudio(audio, rate);
       const samples = channels[0].length;
       const from = length === 0 ? 0 : length + gap - Math.min(fade, length, samples);
       const overlap = Math.max(0, length - from);
       length = from + samples;
-      return { from, overlap, channels, samples };
-    });
+      layers.push({ from, overlap, channels, samples });
+    }
     const combined = Array.from({ length: count }, () => new Float32Array(length));
     for (const { from, overlap, channels, samples } of layers) {
       combined.forEach((output, channel) => {
@@ -1914,7 +1943,13 @@ visual['audio-joiner'] = {
         }
       });
     }
-    return audioResult('joined-audio', { rate, channels: combined });
+    const mergedSource = { ...(tracks[0].source || {}), wavFormat: highestWavFormat };
+    const encoded = await encodeProcessedAudio({ rate, channels: combined, source: mergedSource }, {
+      formatKey: audioFormatKey(values.format || 'Keep original'),
+      bitDepth: 'Match source',
+      signal,
+    });
+    return [{ name: 'joined-audio' + encoded.ext, blob: encoded.blob, preview: true, text: encoded.text }];
   },
 };
 
@@ -2171,9 +2206,17 @@ function videoTool(fields, process) {
 }
 
 visual['video-inspector'] = videoTool([], async (video, _values, file) => {
-  const text = [file.name, file.type || 'Unknown container', file.size.toLocaleString() + ' bytes',
-    video.duration.toFixed(3) + ' seconds', video.videoWidth + ' × ' + video.videoHeight + ' px'].join('\n');
-  return [{ ...await imageResult(videoCanvas(video, 1200), filename(file.name) + '-poster', 'PNG'), text }];
+  const info = await inspectMedia(file).catch(() => null);
+  const lines = [
+    file.name,
+    info?.formatLabel || file.type || 'Unknown container',
+    file.size.toLocaleString() + ' bytes',
+    (info?.duration || video.duration).toFixed(3) + ' seconds',
+    video.videoWidth + ' × ' + video.videoHeight + ' px',
+    ...(info?.video ? ['Video: ' + info.video.codec + (info.video.fps ? ' · ' + info.video.fps.toFixed(2) + ' fps' : '') + (info.video.bitrate ? ' · ' + Math.round(info.video.bitrate / 1000) + ' kbps' : '')] : []),
+    ...(info?.audio ? ['Audio: ' + info.audio.codec + ' · ' + info.audio.sampleRate.toLocaleString() + ' Hz · ' + info.audio.channels + ' ch' + (info.audio.bitrate ? ' · ' + Math.round(info.audio.bitrate / 1000) + ' kbps' : '')] : []),
+  ];
+  return [{ ...await imageResult(videoCanvas(video, 1200), filename(file.name) + '-poster', 'PNG'), text: lines.join('\n') }];
 });
 
 visual['video-frames'] = videoTool([
@@ -2224,9 +2267,10 @@ visual['video-to-gif'] = videoTool([...timeFields, number('fps', 'Frames per sec
   });
 
 const videoFormat = choice('container', 'Container', ['Auto', 'WebM', 'MP4']);
-const videoBitrate = number('bitrate', 'Video bit rate (kbps)', 1800, 40, 25000);
-const videoFps = number('fps', 'Frame rate', 25, 1, 60);
-const videoSizeFields = [number('width', 'Maximum width (px)', 720, 16, 4096), number('height', 'Maximum height (px)', 720, 16, 4096)];
+const videoContainerField = choice('container', 'Container', ['Keep original', 'MP4', 'MOV', 'WebM', 'MKV', 'MPEG-TS']);
+const videoQualityField = choice('quality', 'Quality (when re-encoding)', ['Match source / Very high', 'High', 'Medium', 'Low']);
+const videoBitrateOptional = number('bitrate', 'Custom video bitrate (kbps, 0 = match source)', 0, 0, 100000);
+const videoFpsOptional = number('fps', 'Frame rate (0 = keep original)', 0, 0, 120);
 
 function mediaRecorder(stream, settings) {
   if (!globalThis.MediaRecorder) throw new Error('This browser does not support media recording.');
@@ -2241,9 +2285,11 @@ function mediaRecorder(stream, settings) {
   };
   const supported = (settings.container === 'Auto' || !settings.container ? [...candidates.WebM, ...candidates.MP4] : candidates[settings.container])
     .filter(type => MediaRecorder.isTypeSupported(type));
+  const explicitBitrate = numeric(settings.bitrate, 0);
   for (const mimeType of supported) {
     try {
-      return new MediaRecorder(stream, picture ? { mimeType, videoBitsPerSecond: numeric(settings.bitrate, 1800) * 1000 } : { mimeType });
+      const options = picture && explicitBitrate > 0 ? { mimeType, videoBitsPerSecond: explicitBitrate * 1000 } : { mimeType };
+      return new MediaRecorder(stream, options);
     } catch { /* Try the next available browser codec. */ }
   }
   throw new Error('This browser cannot record the selected format. Try Auto or WebM.');
@@ -2263,7 +2309,7 @@ function streamRecording(recorder) {
         try {
           const milliseconds = performance.now() - started;
           const { fillWebmDuration } = await import('./webm-duration.js');
-          resolve(await fillWebmDuration(blob,milliseconds));
+          resolve(await fillWebmDuration(blob, milliseconds));
         } catch { resolve(blob); }
       } else resolve(blob);
     }, { once: true });
@@ -2276,290 +2322,400 @@ function recordingFile(name, blob, text) {
   return [{ name: name + '.' + extension, blob, preview: true, text }];
 }
 
-async function editVideo(video, values, file, operation, {overlay, soundtrack, signal} = {}) {
-  signal?.throwIfAborted();
-  const start = numeric(values.start);
-  const end = Math.min(video.duration, numeric(values.end) || video.duration);
-  if (end <= start) throw new Error('The end time should be later than the start time.');
-  const output = canvas(video.videoWidth, video.videoHeight);
-  let region = { x: 0, y: 0, width: video.videoWidth, height: video.videoHeight };
-  if (operation === 'cropped') {
-    const [numerator, denominator] = (values.ratio || '1:1').split(':').map(Number);
-    const aspect = numerator / denominator;
-    const width = Math.min(region.width, region.height * aspect);
-    const height = width / aspect;
-    region = { x: (region.width - width) / 2, y: (region.height - height) / 2, width, height };
-  }
-  const angle = numeric(values.angle) * Math.PI / 180;
-  const cos = Math.abs(Math.cos(angle));
-  const sin = Math.abs(Math.sin(angle));
-  const rotatedWidth = region.width * cos + region.height * sin;
-  const rotatedHeight = region.width * sin + region.height * cos;
-  const maxWidth = numeric(values.width, rotatedWidth);
-  const maxHeight = numeric(values.height, rotatedHeight);
-  const scale = Math.min(1, maxWidth / rotatedWidth, maxHeight / rotatedHeight);
-  output.width = Math.max(2, Math.floor(rotatedWidth * scale / 2) * 2);
-  output.height = Math.max(2, Math.floor(rotatedHeight * scale / 2) * 2);
-  const ctx = output.getContext('2d');
-  ctx.translate(output.width / 2, output.height / 2);
-  ctx.rotate(angle);
-  ctx.scale(values.horizontal ? -1 : 1, values.vertical ? -1 : 1);
-  const frameWidth = region.width * scale;
-  const frameHeight = region.height * scale;
-  const draw = () => {
-    ctx.drawImage(video, region.x, region.y, region.width, region.height,
-      -frameWidth / 2, -frameHeight / 2, frameWidth, frameHeight);
-    if (overlay) {
-      ctx.save();
-      ctx.resetTransform();
-      overlay(ctx,output.width,output.height,video.currentTime);
-      ctx.restore();
-    }
-  };
-  const fps = numeric(values.fps, 25);
-  if (!output.captureStream) throw new Error('This browser does not support canvas video capture.');
-  await videoSeek(video, start);
-  draw();
-  const stream = output.captureStream(fps);
-  let audio;
-  let recorder;
-  let interval;
-  let recording;
-  let timeout;
-  let ended;
-  let replacement;
-  let closed = false;
-  try {
-    video.playbackRate = numeric(values.speed, 1);
-    video.preservesPitch = true;
-    if (soundtrack || operation !== 'muted' && values.keepAudio !== false) {
-      audio = audioContext();
-      const destination = audio.createMediaStreamDestination();
-      if (soundtrack) {
-        const {channels,rate} = soundtrack;
-        if (![1,2,4,6].includes(channels.length)) throw new Error('Use a mono, stereo, quadraphonic or 5.1 soundtrack.');
-        destination.channelInterpretation = 'speakers';
-        const frames = channels[0].length;
-        const pad = values.loopAudio ? 0 : Math.max(0,Math.min(Math.round(rate*.12),Math.ceil((end-start)*rate)-frames));
-        const buffer = audio.createBuffer(channels.length,frames+pad,rate);
-        channels.forEach((channel,index) => buffer.copyToChannel(channel,index));
-        replacement = audio.createBufferSource();
-        replacement.buffer = buffer;
-        replacement.loop = values.loopAudio;
-        replacement.connect(destination);
-        video.muted = true;
-      } else {
-        audio.createMediaElementSource(video).connect(destination);
-      }
-      destination.stream.getAudioTracks().forEach(track => stream.addTrack(track));
-      await audio.resume();
-    } else video.muted = true;
-    recorder = mediaRecorder(stream, values);
-    recording = streamRecording(recorder);
-    const stop = () => {
-      if (closed) return;
-      closed = true;
-      video.pause();
-      if (recorder.state === 'recording') recorder.stop();
-    };
-    ended = stop;
-    video.addEventListener('ended', ended, { once: true });
-    signal?.addEventListener('abort',stop,{once:true});
-    interval = setInterval(() => {
-      draw();
-      if (video.currentTime >= end) stop();
-    }, 1000 / fps);
-    timeout = setTimeout(stop, (end - start) / video.playbackRate * 1000 + 500);
-    signal?.throwIfAborted();
-    await video.play();
-    if (!closed) replacement?.start();
-    const blob = await recording;
-    signal?.throwIfAborted();
-    return recordingFile(filename(file.name) + '-' + operation, blob, output.width + ' × ' + output.height + ' px · ' +
-      ((end - start) / video.playbackRate).toFixed(2) + ' s · ' + blob.size.toLocaleString() + ' bytes');
-  } finally {
-    clearInterval(interval);
-    clearTimeout(timeout);
-    if (ended) {
-      video.removeEventListener('ended', ended);
-      signal?.removeEventListener('abort',ended);
-    }
-    if (recorder?.state === 'recording') {
-      recorder.stop();
-      await recording.catch(() => {});
-    }
-    stream.getTracks().forEach(track => track.stop());
-    if (audio) await audio.close();
-  }
-}
-
-const optionalSubtitles = field('subtitles','SRT or WebVTT subtitles','file',[],{accept:'.srt,.vtt,text/vtt,application/x-subrip',required:false});
+const optionalSubtitles = field('subtitles', 'SRT or WebVTT subtitles', 'file', [], { accept: '.srt,.vtt,text/vtt,application/x-subrip', required: false });
 visual['video-burn-subtitles'] = {
-  fields:[videoFiles,optionalSubtitles,field('subtitleText','Or paste SRT or WebVTT','textarea',''),
-    number('captionSize','Caption size (% of frame height)',6,2,20,1),videoFormat,videoBitrate,videoFps,flag('keepAudio','Include original audio',true)],
-  async run(values,{signal} = {}) {
-    const {readPlainSubtitleCues} = await import('./subtitles.js');
-    const text = values.subtitles[0] ? await values.subtitles[0].text() : values.subtitleText;
-    const cues = (await readPlainSubtitleCues(text)).sort((a,b) => a.start-b.start);
-    const size = numeric(values.captionSize,6);
+  fields: [
+    videoFiles,
+    optionalSubtitles,
+    field('subtitleText', 'Or paste SRT or WebVTT', 'textarea', ''),
+    number('captionSize', 'Caption size (% of frame height)', 6, 2, 20, 1),
+    videoContainerField,
+    videoQualityField,
+    videoBitrateOptional,
+    videoFpsOptional,
+    flag('keepAudio', 'Include original audio', true),
+  ],
+  async run(values, { signal } = {}) {
+    const { readPlainSubtitleCues } = await import('./subtitles.js');
+    const text = values.subtitles?.[0] ? await values.subtitles[0].text() : values.subtitleText;
+    const cues = (await readPlainSubtitleCues(text)).sort((a, b) => a.start - b.start);
+    const size = numeric(values.captionSize, 6);
     if (size < 2 || size > 20) throw new Error('Use a caption size from 2% to 20%.');
     const file = filesOrThrow(values.files)[0];
-    return withVideo(file,video => {
-      if (!cues.some(cue => cue.start < video.duration*1000)) throw new Error('No subtitle cues overlap the video.');
-      let next = 0, active = [];
-      function overlay(ctx,width,height,time) {
-        const ms = time * 1000;
-        active = active.filter(cue => cue.end > ms);
-        while (next < cues.length && cues[next].start <= ms) {
-          if (cues[next].end > ms) active.push(cues[next]);
-          next++;
-        }
-        const font = Math.max(10,Math.round(height * size / 100));
+    const info = await inspectMedia(file);
+    if (!info?.video) throw new Error('Choose a readable MP4, MOV, WebM, MKV or MPEG-TS video.');
+    if (!cues.some(cue => cue.start < info.duration * 1000)) throw new Error('No subtitle cues overlap the video.');
+
+    let surface = null;
+    let ctx = null;
+    function processVideoFrame(sample) {
+      const width = sample.displayWidth;
+      const height = sample.displayHeight;
+      if (!surface || surface.width !== width || surface.height !== height) {
+        surface = new OffscreenCanvas(width, height);
+        ctx = surface.getContext('2d');
+      }
+      sample.draw(ctx, 0, 0, width, height);
+      const ms = sample.timestamp * 1000;
+      const active = cues.filter(cue => cue.start <= ms && cue.end > ms);
+      if (active.length) {
+        const font = Math.max(10, Math.round((height * size) / 100));
         ctx.font = '600 ' + font + 'px sans-serif';
         const lines = active.flatMap(cue => cue.lines.flatMap(line => {
-          const output = [];
+          const out = [];
           let current = '';
           for (const word of line.split(/\s+/).filter(Boolean)) {
             const joined = current ? current + ' ' + word : word;
-            if (current && ctx.measureText(joined).width > width*.86) {
-              output.push(current);
+            if (current && ctx.measureText(joined).width > width * 0.86) {
+              out.push(current);
               current = word;
             } else current = joined;
           }
-          if (current) output.push(current);
-          return output;
+          if (current) out.push(current);
+          return out;
         }));
         const step = font * 1.25;
-        const bottom = height - Math.max(height*.055,font/2);
-        lines.slice(-Math.max(1,Math.floor(bottom/step))).reverse().forEach((line,index) => {
-          const y = bottom - index*step;
+        const bottom = height - Math.max(height * 0.055, font / 2);
+        lines.slice(-Math.max(1, Math.floor(bottom / step))).reverse().forEach((line, index) => {
+          const y = bottom - index * step;
           ctx.fillStyle = '#000000bd';
-          const span = Math.min(width*.92,ctx.measureText(line).width + font);
-          ctx.fillRect((width-span)/2,y-step,span,step);
+          const span = Math.min(width * 0.92, ctx.measureText(line).width + font);
+          ctx.fillRect((width - span) / 2, y - step, span, step);
           ctx.fillStyle = '#ffffff';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(line,width/2,y-step/2,width*.86);
+          ctx.fillText(line, width / 2, y - step / 2, width * 0.86);
         });
       }
-      return editVideo(video,values,file,'subtitled',{overlay,signal});
-    });
+      return surface;
+    }
+
+    return convertOrEditVideo(file, {
+      containerKey: videoContainerKey(values.container),
+      quality: values.quality || 'Match source / Very high',
+      videoBitrateKbps: numeric(values.bitrate, 0),
+      fps: numeric(values.fps, 0),
+      processVideoFrame,
+      keepAudio: values.keepAudio !== false,
+      suffix: 'subtitled',
+    }, { signal });
   },
 };
 
 visual['video-replace-audio'] = {
-  fields:[videoFiles,field('soundtrack','Replacement audio','file',[],{accept:'audio/*,.wav,.mp3,.ogg,.flac,.m4a'}),
-    flag('loopAudio','Loop replacement audio when shorter'),videoFormat,videoBitrate,videoFps],
-  async run(values,{signal} = {}) {
+  fields: [
+    videoFiles,
+    field('soundtrack', 'Replacement audio', 'file', [], { accept: 'audio/*,.wav,.mp3,.ogg,.flac,.m4a,.aac,.opus' }),
+    flag('loopAudio', 'Loop replacement audio when shorter'),
+    videoContainerField,
+  ],
+  async run(values, { signal } = {}) {
     const file = filesOrThrow(values.files)[0];
     const track = filesOrThrow(values.soundtrack)[0];
-    const soundtrack = await unpackAudio(track);
-    return withVideo(file,video => editVideo(video,values,file,'new-audio',{soundtrack,signal}));
+    return replaceVideoAudio(file, track, {
+      containerKey: videoContainerKey(values.container),
+      loopAudio: Boolean(values.loopAudio),
+      signal,
+    });
   },
 };
-
-function playClip(video, draw, fps, signal) {
-  return new Promise((resolve,reject) => {
-    const cleanup = () => {
-      clearInterval(interval);
-      clearTimeout(timeout);
-      video.removeEventListener('ended',finish);
-      video.removeEventListener('error',failed);
-      signal?.removeEventListener('abort',cancel);
-    };
-    const finish = () => { cleanup(); resolve(); };
-    const failed = () => { cleanup(); reject(new Error('A video stopped before it could finish.')); };
-    const cancel = () => { cleanup(); reject(signal.reason); };
-    const timeout = setTimeout(failed,video.duration*1000 + 3000);
-    const interval = setInterval(draw,1000/fps);
-    video.addEventListener('ended',finish,{once:true});
-    video.addEventListener('error',failed,{once:true});
-    signal?.addEventListener('abort',cancel,{once:true});
-    draw();
-    video.play().catch(error => { cleanup(); reject(error); });
-  });
-}
 
 visual['video-joiner'] = {
-  fields:[pick('video/*,.m4v,.mkv,.webm',true,'Video clips'),videoFormat,videoBitrate,videoFps,
-    ...videoSizeFields.map(item => ({...item,default:item.name === 'width' ? 1280 : 720})),
-    flag('keepAudio','Include clip audio',true)],
-  async run(values,{signal} = {}) {
-    const files = filesOrThrow(values.files);
-    if (files.length < 2) throw new Error('Choose at least two video clips.');
-    if (files.length > 10) throw new Error('Join up to 10 clips at once.');
-    const clips = [];
-    async function record(index) {
-      signal?.throwIfAborted();
-      if (index < files.length) return withVideo(files[index],video => { clips.push(video); return record(index+1); });
-      const duration = clips.reduce((total,video) => total + video.duration,0);
-      const fps = Number(values.fps), maximumWidth = Number(values.width), maximumHeight = Number(values.height);
-      if (![fps,maximumWidth,maximumHeight].every(Number.isInteger) || fps < 1 || fps > 60 ||
-        maximumWidth < 16 || maximumWidth > 4096 || maximumHeight < 16 || maximumHeight > 4096) {
-        throw new Error('Choose a frame rate from 1 to 60 and dimensions from 16 to 4096 pixels.');
-      }
-      const first = clips[0];
-      const scale = Math.min(1,maximumWidth/first.videoWidth,maximumHeight/first.videoHeight);
-      const surface = canvas(Math.max(2,Math.floor(first.videoWidth*scale/2)*2),Math.max(2,Math.floor(first.videoHeight*scale/2)*2));
-      if (!surface.captureStream) throw new Error('This browser does not support canvas video capture.');
-      const ctx = surface.getContext('2d',{alpha:false});
-      const draw = video => {
-        const ratio = Math.min(surface.width/video.videoWidth,surface.height/video.videoHeight);
-        const width = video.videoWidth*ratio, height = video.videoHeight*ratio;
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(0,0,surface.width,surface.height);
-        ctx.drawImage(video,(surface.width-width)/2,(surface.height-height)/2,width,height);
-      };
-      draw(first);
-      const stream = surface.captureStream(fps);
-      let audio, recorder, recording;
-      try {
-        if (values.keepAudio) {
-          audio = audioContext();
-          const destination = audio.createMediaStreamDestination();
-          for (const video of clips) audio.createMediaElementSource(video).connect(destination);
-          for (const track of destination.stream.getAudioTracks()) stream.addTrack(track);
-          await audio.resume();
-        } else clips.forEach(video => { video.muted = true; });
-        signal?.throwIfAborted();
-        recorder = mediaRecorder(stream,values);
-        recording = streamRecording(recorder);
-        for (const video of clips) {
-          signal?.throwIfAborted();
-          await playClip(video,() => draw(video),fps,signal);
-        }
-        recorder.stop();
-        const blob = await recording;
-        signal?.throwIfAborted();
-        return recordingFile('joined-video',blob,clips.length + ' clips · ' + surface.width + ' × ' + surface.height + ' px · ' + duration.toFixed(2) + ' s');
-      } finally {
-        for (const video of clips) video.pause();
-        if (recorder?.state === 'recording') {
-          recorder.stop();
-          await recording.catch(() => {});
-        }
-        stream.getTracks().forEach(track => track.stop());
-        await audio?.close();
-      }
-    }
-    return record(0);
+  fields: [
+    pick('video/*,.mp4,.mov,.m4v,.mkv,.webm,.ts', true, 'Video clips'),
+    videoContainerField,
+    number('width', 'Maximum width (px, 0 = keep original)', 0, 0, 7680),
+    number('height', 'Maximum height (px, 0 = keep original)', 0, 0, 4320),
+    videoQualityField,
+    videoBitrateOptional,
+    videoFpsOptional,
+    flag('keepAudio', 'Include clip audio', true),
+  ],
+  async run(values, { signal } = {}) {
+    return joinVideos(filesOrThrow(values.files), {
+      containerKey: videoContainerKey(values.container),
+      maxWidth: numeric(values.width, 0),
+      maxHeight: numeric(values.height, 0),
+      fps: numeric(values.fps, 0),
+      quality: values.quality || 'Match source / Very high',
+      videoBitrateKbps: numeric(values.bitrate, 0),
+      keepAudio: values.keepAudio !== false,
+      signal,
+    });
   },
 };
 
-for (const [slug, operation, fields] of [
-  ['video-trim', 'trimmed', timeFields],
-  ['video-crop', 'cropped', [choice('ratio', 'Aspect ratio', ['1:1', '9:16', '4:5', '16:9'])]],
-  ['video-rotate', 'rotated', rotateFields],
-  ['video-resize', 'resized', videoSizeFields],
-  ['video-compress', 'compressed', [...videoSizeFields]],
-  ['video-speed', 'speed', [speed]],
-  ['video-converter', 'converted', []],
-  ['mute-video', 'muted', []],
-]) {
-  const bitrate = operation === 'compressed' ? { ...videoBitrate, default: 420 } : videoBitrate;
-  visual[slug] = videoTool([...fields, videoFormat, bitrate, videoFps, ...(operation === 'muted' ? [] : [flag('keepAudio', 'Include audio', true)])],
-    (video, values, file) => editVideo(video, values, file, operation));
-}
+visual['mute-video'] = {
+  fields: [videoFiles, videoContainerField],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    const containerKey = videoContainerKey(values.container);
+    return convertOrEditVideo(file, {
+      containerKey,
+      keepAudio: false,
+      forceCopy: containerKey === 'original',
+      suffix: 'muted',
+    }, { signal });
+  },
+};
+
+visual['video-trim'] = {
+  fields: [
+    videoFiles,
+    ...timeFields,
+    choice('mode', 'Trim mode', ['Lossless (keyframe cut, original quality)', 'Frame-accurate (re-encode at high quality)']),
+    videoContainerField,
+    flag('keepAudio', 'Include audio', true),
+  ],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    const start = numeric(values.start, 0);
+    const end = numeric(values.end, 0);
+    if (end > 0 && end <= start) throw new Error('The end time should be later than the start time.');
+    const trim = start > 0 || end > 0 ? { ...(start > 0 ? { start } : {}), ...(end > 0 ? { end } : {}) } : null;
+    const lossless = (values.mode || '').startsWith('Lossless');
+    return convertOrEditVideo(file, {
+      containerKey: videoContainerKey(values.container),
+      trim,
+      forceCopy: lossless,
+      keepAudio: values.keepAudio !== false,
+      suffix: 'trimmed',
+    }, { signal });
+  },
+};
+
+visual['video-crop'] = {
+  fields: [
+    videoFiles,
+    choice('ratio', 'Aspect ratio', ['1:1', '9:16', '4:5', '16:9']),
+    videoContainerField,
+    videoQualityField,
+    videoBitrateOptional,
+    videoFpsOptional,
+    flag('keepAudio', 'Include audio', true),
+  ],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    const info = await inspectMedia(file);
+    if (!info?.video) throw new Error('Choose a readable MP4, MOV, WebM, MKV or MPEG-TS video.');
+    const [num, den] = (values.ratio || '1:1').split(':').map(Number);
+    const aspect = num / den;
+    const srcW = info.video.displayWidth;
+    const srcH = info.video.displayHeight;
+    const width = Math.max(2, Math.floor(Math.min(srcW, srcH * aspect) / 2) * 2);
+    const height = Math.max(2, Math.floor((width / aspect) / 2) * 2);
+    const left = Math.max(0, Math.floor((srcW - width) / 2));
+    const top = Math.max(0, Math.floor((srcH - height) / 2));
+    return convertOrEditVideo(file, {
+      containerKey: videoContainerKey(values.container),
+      crop: { left, top, width, height },
+      quality: values.quality || 'Match source / Very high',
+      videoBitrateKbps: numeric(values.bitrate, 0),
+      fps: numeric(values.fps, 0),
+      keepAudio: values.keepAudio !== false,
+      suffix: 'cropped',
+    }, { signal });
+  },
+};
+
+visual['video-rotate'] = {
+  fields: [
+    videoFiles,
+    ...rotateFields,
+    videoContainerField,
+    videoQualityField,
+    flag('keepAudio', 'Include audio', true),
+  ],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    const info = await inspectMedia(file);
+    if (!info?.video) throw new Error('Choose a readable MP4, MOV, WebM, MKV or MPEG-TS video.');
+    const rawAngle = numeric(values.angle, 90);
+    const flipV = Boolean(values.vertical);
+    const flipH = flipV ? !Boolean(values.horizontal) : Boolean(values.horizontal);
+    const totalAngle = (((rawAngle + (flipV ? 180 : 0)) % 360) + 360) % 360;
+    const isCardinal = [0, 90, 180, 270].includes(totalAngle);
+    if (isCardinal) {
+      return convertOrEditVideo(file, {
+        containerKey: videoContainerKey(values.container),
+        rotate: totalAngle,
+        flip: flipH,
+        allowTransformationMetadata: true,
+        quality: values.quality || 'Match source / Very high',
+        keepAudio: values.keepAudio !== false,
+        suffix: 'rotated',
+      }, { signal });
+    }
+    // Arbitrary angle requires frame rendering at full native resolution.
+    const rad = (rawAngle * Math.PI) / 180;
+    const cos = Math.abs(Math.cos(rad));
+    const sin = Math.abs(Math.sin(rad));
+    const outW = Math.max(2, Math.floor((info.video.displayWidth * cos + info.video.displayHeight * sin) / 2) * 2);
+    const outH = Math.max(2, Math.floor((info.video.displayWidth * sin + info.video.displayHeight * cos) / 2) * 2);
+    const surface = new OffscreenCanvas(outW, outH);
+    const ctx = surface.getContext('2d');
+    const processVideoFrame = sample => {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.translate(outW / 2, outH / 2);
+      ctx.rotate(rad);
+      ctx.scale(values.horizontal ? -1 : 1, values.vertical ? -1 : 1);
+      sample.draw(ctx, -sample.displayWidth / 2, -sample.displayHeight / 2, sample.displayWidth, sample.displayHeight);
+      ctx.restore();
+      return surface;
+    };
+    return convertOrEditVideo(file, {
+      containerKey: videoContainerKey(values.container),
+      quality: values.quality || 'Match source / Very high',
+      processVideoFrame,
+      processedWidth: outW,
+      processedHeight: outH,
+      keepAudio: values.keepAudio !== false,
+      suffix: 'rotated',
+    }, { signal });
+  },
+};
+
+visual['video-resize'] = {
+  fields: [
+    videoFiles,
+    number('width', 'Maximum width (px)', 1280, 16, 7680),
+    number('height', 'Maximum height (px)', 720, 16, 4320),
+    videoContainerField,
+    videoQualityField,
+    videoBitrateOptional,
+    videoFpsOptional,
+    flag('keepAudio', 'Include audio', true),
+  ],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    return convertOrEditVideo(file, {
+      containerKey: videoContainerKey(values.container),
+      maxWidth: numeric(values.width, 1280),
+      maxHeight: numeric(values.height, 720),
+      quality: values.quality || 'Match source / Very high',
+      videoBitrateKbps: numeric(values.bitrate, 0),
+      fps: numeric(values.fps, 0),
+      keepAudio: values.keepAudio !== false,
+      suffix: 'resized',
+    }, { signal });
+  },
+};
+
+visual['video-compress'] = {
+  fields: [
+    videoFiles,
+    number('width', 'Maximum width (px, 0 = keep original)', 0, 0, 7680),
+    number('height', 'Maximum height (px, 0 = keep original)', 0, 0, 4320),
+    videoContainerField,
+    choice('quality', 'Compression quality', ['Medium', 'Low', 'High', 'Match source / Very high']),
+    number('bitrate', 'Target video bitrate (kbps, 0 = use quality preset)', 0, 0, 100000),
+    videoFpsOptional,
+    flag('keepAudio', 'Include audio', true),
+  ],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    return convertOrEditVideo(file, {
+      containerKey: videoContainerKey(values.container),
+      maxWidth: numeric(values.width, 0),
+      maxHeight: numeric(values.height, 0),
+      quality: values.quality || 'Medium',
+      videoBitrateKbps: numeric(values.bitrate, 0),
+      fps: numeric(values.fps, 0),
+      keepAudio: values.keepAudio !== false,
+      suffix: 'compressed',
+    }, { signal });
+  },
+};
+
+visual['video-speed'] = {
+  fields: [
+    videoFiles,
+    speed,
+    videoContainerField,
+    videoQualityField,
+    videoBitrateOptional,
+    flag('keepAudio', 'Include audio (keep pitch)', true),
+  ],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    return changeVideoSpeed(file, {
+      speed: numeric(values.speed, 1.25),
+      containerKey: videoContainerKey(values.container),
+      quality: values.quality || 'Match source / Very high',
+      videoBitrateKbps: numeric(values.bitrate, 0),
+      keepAudio: values.keepAudio !== false,
+      timeStretchAudio: changeTempo,
+      signal,
+    });
+  },
+};
+
+visual['audio-equalizer'] = {
+  fields: [
+    audioFiles(),
+    choice('preset', 'EQ preset', Object.keys(EQ_PRESETS)),
+    number('b60', 'Sub-bass 60 Hz (dB)', 0, -18, 18, 0.5),
+    number('b170', 'Bass 170 Hz (dB)', 0, -18, 18, 0.5),
+    number('b400', 'Low-mid 400 Hz (dB)', 0, -18, 18, 0.5),
+    number('b1000', 'Mid 1 kHz (dB)', 0, -18, 18, 0.5),
+    number('b3500', 'Presence 3.5 kHz (dB)', 0, -18, 18, 0.5),
+    number('b10000', 'Brilliance 10 kHz (dB)', 0, -18, 18, 0.5),
+    number('highPass', 'High-pass rumble cutoff (Hz, 0 = off)', 0, 0, 2000, 5),
+    number('lowPass', 'Low-pass hiss cutoff (Hz, 0 = off)', 0, 0, 22000, 50),
+    flag('preventClipping', 'Auto-prevent clipping', true),
+    audioOutputFormat,
+  ],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    return runAudioEqualizer(file, values, { signal });
+  },
+};
+
+visual['video-track-extractor'] = {
+  fields: [
+    videoFiles,
+    choice('action', 'Action', [
+      'Inspect all tracks',
+      'Extract audio track (lossless)',
+      'Extract video only (lossless)',
+      'Keep selected audio track only (lossless remux)',
+      'Extract subtitle track',
+    ]),
+    number('trackNumber', 'Track number (1-based)', 1, 1, 32, 1),
+  ],
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    return inspectAndExtractVideoTracks(file, values, { signal });
+  },
+};
+
+visual['video-converter'] = {
+  fields: [
+    videoFiles,
+    choice('container', 'Output container', ['MP4', 'WebM', 'MOV', 'MKV', 'MPEG-TS']),
+    choice('videoCodec', 'Video codec', ['Auto (copy if compatible)', 'Copy original (lossless remux)', 'H.264 / AVC', 'VP9', 'VP8', 'AV1', 'H.265 / HEVC']),
+    videoQualityField,
+    videoBitrateOptional,
+    videoFpsOptional,
+    flag('keepAudio', 'Include audio', true),
+  ],
+  action: 'Convert',
+  async run(values, { signal } = {}) {
+    const [file] = filesOrThrow(values.files);
+    return convertOrEditVideo(file, {
+      containerKey: videoContainerKey(values.container),
+      videoCodec: values.videoCodec || 'Auto (copy if compatible)',
+      quality: values.quality || 'Match source / Very high',
+      videoBitrateKbps: numeric(values.bitrate, 0),
+      fps: numeric(values.fps, 0),
+      keepAudio: values.keepAudio !== false,
+      suffix: 'converted',
+    }, { signal });
+  },
+};
 
 const captureDuration = seconds('duration', 'Recording length', 5, 120);
 

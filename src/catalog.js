@@ -28,6 +28,11 @@ const descriptions = {
   'json-flatten': 'Flatten nested JSON into dot-path keys or JSON Pointers.',
   'json-unflatten': 'Rebuild nested JSON from dot-path keys or JSON Pointers.',
   'unicode-inspector': 'Inspect code points, UTF-8 bytes, UTF-16 code units and character types.',
+  'audio-trimmer': 'Cut a section of audio while keeping the original format and quality unless you choose another',
+  'extract-audio': 'Extract a video soundtrack losslessly when possible, or save in your chosen audio format',
+  'video-trim': 'Cut a clip out of a video losslessly at keyframes or re-encode frame-accurately in the original format',
+  'mute-video': 'Remove audio from a video without re-encoding the video track',
+  'video-converter': 'Convert or losslessly remux video between MP4, WebM, MOV, MKV and MPEG-TS',
 };
 export const byCategory = Object.fromEntries(Object.entries(reference).map(([category, items]) =>
   [category, [...items, ...(communityCatalog[category] ?? [])].map(item =>
@@ -53,25 +58,46 @@ export function suggestions(file) {
     return ['photo-editor', 'image-object-remover', 'image-compress', 'image-convert', 'image-resize'];
   }
   if (name.endsWith('.pdf') || file.type === 'application/pdf') {
-    return ['pdf-viewer', 'pdf-editor', 'pdf-merge', 'pdf-split', 'pdf-compress', 'pdf-watermark-remover'];
+    return ['pdf-viewer', 'pdf-doc-signer', 'pdf-visual-redactor', 'pdf-digital-signer', 'document-viewer', 'pdf-merge', 'pdf-compress'];
   }
-  if (/\.(jsonl|ndjson)$/.test(name)) return ['jsonl-to-json', 'jsonl-to-csv', 'json-formatter'];
+  if (/\.(docx|xlsx|pptx)$/.test(name)) {
+    return ['document-viewer', 'file-inspector'];
+  }
+  if (/\.(eml|mbox)$/.test(name) || file.type === 'message/rfc822') {
+    return ['email-viewer', 'file-inspector'];
+  }
+  if (/\.(tar|tgz|gz)$/.test(name)) {
+    return ['tar-browser', 'file-inspector'];
+  }
+  if (/\.(ofx|qfx|qif|sta|mt940)$/.test(name)) return ['bank-statement-converter', 'file-inspector'];
+  if (name.endsWith('.ipynb')) return ['jupyter-notebook-converter', 'json-formatter'];
+  if (name.endsWith('.epub')) return ['epub-reader-converter', 'zip-browser'];
+  if (/\.(msg|tnef)$/.test(name) || name === 'winmail.dat') return ['msg-tnef-opener', 'file-inspector'];
+  if (/\.(dxf|gcode|gco|nc)$/.test(name)) return ['cad-gcode-inspector', 'file-inspector'];
+  if (/\.(dcm|dicom)$/.test(name)) return ['dicom-metadata-viewer', 'file-inspector'];
+  if (name.endsWith('.parquet')) return ['parquet-arrow-inspector', 'file-inspector'];
+  if (name.endsWith('.cube')) return ['image-lut-applier', 'file-inspector'];
+  if (/\.(gpx|geojson)$/.test(name)) return ['geojson-gpx-map-suite', 'gpx-to-geojson', 'geojson-validator'];
+  if (/\.(jsonl|ndjson)$/.test(name)) return ['llm-jsonl-dataset-toolkit', 'jsonl-to-json', 'jsonl-to-csv', 'json-formatter'];
   if (/\.json$/.test(name) || file.type === 'application/json') {
     return ['json-formatter', 'json-validator', 'json-to-csv'];
   }
   if (/\.toml$/.test(name)) return ['toml-validator', 'toml-formatter', 'toml-to-json'];
   if (/\.(csv|tsv)$/.test(name)) return ['csv-studio', 'csv-cleaner', 'csv-to-json'];
-  if (file.type.startsWith('audio/') || /\.(wav|mp3|ogg|flac|m4a)$/.test(name)) {
-    return ['audio-trimmer', 'audio-converter', 'audio-waveform', 'file-inspector'];
+  if (file.type.startsWith('audio/') || /\.(wav|mp3|ogg|opus|flac|m4a|aac|mka)$/.test(name)) {
+    return ['universal-audio-converter', 'audio-trimmer', 'audio-converter', 'audio-waveform', 'file-inspector'];
   }
-  if (/\.(mp4|m4v|webm|mov|mkv)$/.test(name) || ['video/mp4','video/quicktime','video/webm','video/x-matroska'].includes(file.type)) {
-    return ['video-privacy-cleaner', 'video-trimmer', 'video-to-gif', 'video-frames', 'file-inspector'];
+  if (/\.(mp4|m4v|webm|mov|mkv|ts|m2ts|mts)$/.test(name) || ['video/mp4','video/quicktime','video/webm','video/x-matroska','video/mp2t'].includes(file.type)) {
+    return ['universal-video-converter', 'universal-audio-converter', 'video-privacy-cleaner', 'video-trim', 'video-to-gif', 'file-inspector'];
   }
   if (file.type.startsWith('video/')) {
-    return ['video-trimmer', 'video-to-gif', 'video-frames', 'file-inspector'];
+    return ['universal-video-converter', 'video-trim', 'video-to-gif', 'video-frames', 'file-inspector'];
   }
   if (name.endsWith('.zip')) return ['zip-browser', 'zip-tool', 'file-inspector'];
+  if (/\.(pem|crt|cer|der|csr)$/.test(name)) return ['x509-cert-decoder', 'pgp-message-tool', 'file-inspector'];
+  if (name.endsWith('.har')) return ['har-log-analyzer', 'json-formatter', 'file-inspector'];
+  if (/\.(env|ini)$/.test(name) || name === '.env') return ['env-config-validator', 'text-cleaner'];
   if (/\.(tex|latex)$/.test(name)) return ['latex-editor', 'word-counter', 'text-cleaner'];
-  if (/\.(txt|md|log)$/.test(name)) return ['word-counter', 'markdown-editor', 'text-cleaner'];
+  if (/\.(txt|md|log)$/.test(name)) return ['har-log-analyzer', 'word-counter', 'markdown-editor', 'text-cleaner'];
   return ['file-inspector', 'file-hash', 'zip-create', 'base64'];
 }

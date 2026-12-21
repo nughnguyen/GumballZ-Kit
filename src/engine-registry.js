@@ -8,6 +8,14 @@ const loaders = {
   text: () => import('./engines/text.js').then(module => module.textTools),
   developer: () => import('./engines/developer.js').then(module => module.developer),
   design: () => import('./engines/design.js').then(module => module.design),
+  devSecurityGroup1: () => import('./engines/dev-security-group1.js').then(module => module.devSecurityGroup1),
+  devWorkbenchGroup1: () => import('./engines/dev-workbench-group1.js').then(module => module.devWorkbenchGroup1),
+  dataFormatsGroup2: () => import('./engines/data-formats-group2.js').then(module => module.dataFormatsGroup2),
+  fileInspectorsGroup2: () => import('./engines/file-inspectors-group2.js').then(module => module.fileInspectorsGroup2),
+  pdfPrintGroup3: () => import('./engines/pdf-print-group3.js').then(module => module.pdfPrintGroup3),
+  mediaAudioGroup4: () => import('./engines/media-audio-group4.js').then(module => module.mediaAudioGroup4),
+  imageProGroup4: () => import('./engines/image-pro-group4.js').then(module => module.imageProGroup4),
+  productivityCareerGroup5: () => import('./engines/productivity-career-group5.js').then(module => module.productivityCareerGroup5),
 };
 
 const categoryEngines = {
@@ -26,6 +34,14 @@ const specialCases = Object.fromEntries(Object.entries({
   text: ['caption-formatter','diff-checker','hashtag-formatter','line-break-formatter','social-character-counter','thread-splitter'],
   data: ['json-escape','json-flatten','json-minifier','json-path','json-sort-keys','json-to-typescript','json-unescape','json-unflatten'],
   filesSecurity: ['hash-generator','jwt-decoder','jwt-generator'],
+  devSecurityGroup1: ['password-kdf-hasher','password-strength-analyzer','x509-cert-decoder','pgp-message-tool','bip39-mnemonic-tool','extended-hash-suite','csp-security-headers','cors-oauth-sri-toolkit'],
+  devWorkbenchGroup1: ['encoding-recipe-workbench','docker-run-to-compose','jq-jmespath-playground','har-log-analyzer','env-config-validator'],
+  dataFormatsGroup2: ['bank-statement-converter','kindle-clippings-converter','whatsapp-chat-analyzer','jupyter-notebook-converter','rag-text-chunker','llm-jsonl-dataset-toolkit'],
+  fileInspectorsGroup2: ['epub-reader-converter','msg-tnef-opener','cad-gcode-inspector','dicom-metadata-viewer','parquet-arrow-inspector'],
+  pdfPrintGroup3: ['pdf-poster-splitter','pdf-zine-imposer','pdf-split-halves','pdf-sanitizer','pdf-preflight-accessibility','pdf-multi-search'],
+  mediaAudioGroup4: ['audio-id3-tag-editor','audio-loudness-meter','video-watermark','video-reverse-loop','video-contact-sheet'],
+  imageProGroup4: ['image-collage-maker','passport-photo-sheet','image-lut-applier','image-tone-curves','image-dithering','image-steganography-blurhash'],
+  productivityCareerGroup5: ['resume-cover-letter-builder','email-signature-generator','visual-diagram-builder','geojson-gpx-map-suite'],
 }).flatMap(([engine, slugs]) => slugs.map(slug => [slug, engine])));
 
 const workspaces = {
@@ -45,6 +61,20 @@ const workspaces = {
   'pdf-studio': () => import('./pdf-editor.jsx').then(module => ({ Component: module.PdfEditor })),
   'pdf-organizer': () => import('./pdf-workspace.jsx').then(module => ({ Component: module.PdfOrganizer })),
   'pdf-reorder': () => import('./pdf-workspace.jsx').then(module => ({ Component: module.PdfOrganizer })),
+  'pdf-doc-signer': () => import('./pdf-doc-signer.jsx').then(module => ({ Component: module.PdfDocSigner })),
+  'pdf-visual-redactor': () => import('./pdf-visual-redactor.jsx').then(module => ({ Component: module.PdfVisualRedactor })),
+  'document-viewer': () => import('./document-viewer.jsx').then(module => ({ Component: module.DocumentViewer })),
+  'email-viewer': () => import('./email-viewer.jsx').then(module => ({ Component: module.EmailViewer })),
+  'device-keycode-inspector': () => import('./device-keycode-inspector.jsx').then(module => ({ Component: module.DeviceKeycodeInspector })),
+  'instrument-tuner': () => import('./audio-studio-group4.jsx').then(module => ({ Component: module.InstrumentTuner })),
+  'text-to-speech-studio': () => import('./audio-studio-group4.jsx').then(module => ({ Component: module.TextToSpeechStudio })),
+  'local-whiteboard': () => import('./productivity-workspaces-group5.jsx').then(module => ({ Component: module.LocalWhiteboard })),
+  'kanban-board': () => import('./productivity-workspaces-group5.jsx').then(module => ({ Component: module.KanbanBoard })),
+  'habit-tracker': () => import('./productivity-workspaces-group5.jsx').then(module => ({ Component: module.HabitTracker })),
+  'typing-speed-test': () => import('./productivity-workspaces-group5.jsx').then(module => ({ Component: module.TypingSpeedTest })),
+  'teleprompter': () => import('./utility-workspaces-group5.jsx').then(module => ({ Component: module.TeleprompterStudio })),
+  'mic-camera-tester': () => import('./utility-workspaces-group5.jsx').then(module => ({ Component: module.MicCameraTester })),
+  'barcode-qr-scanner': () => import('./utility-workspaces-group5.jsx').then(module => ({ Component: module.BarcodeQrScanner })),
 };
 
 export async function loadEngine(tool) {

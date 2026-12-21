@@ -5,9 +5,9 @@ import { APP_NAME } from './brand.js';
 const inputLimit = 200_000;
 const outputLimit = 1_300;
 const optionValue = option => String(typeof option === 'object' ? option.value : option);
-const isLocalField = field => field.type === 'file' || field.type === 'password' || /(?:password|secret)$/i.test(field.name);
+const isLocalField = field => field.type === 'file' || field.type === 'password' || Boolean(field.secret || field.localOnly) || /(?:password|secret)$/i.test(field.name);
 const reviewTools = new Set(['http-client', 'javascript-playground', 'screen-recorder', 'webcam-recorder', 'webcam-photo', 'voice-recorder']);
-const privateResults = new Set(['password-generator', 'passphrase-generator', 'secret-generator', 'pin-generator', 'totp-generator']);
+const privateResults = new Set(['password-generator', 'passphrase-generator', 'secret-generator', 'pin-generator', 'totp-generator', 'env-config-validator']);
 
 export const webMcpName = slug => slug.replaceAll('-', '_');
 export const textInput = (description, maxLength = inputLimit) => ({ type: 'string', description, maxLength });

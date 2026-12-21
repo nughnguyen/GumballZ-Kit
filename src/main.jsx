@@ -877,8 +877,10 @@ function EngineForm({ tool, engine, incoming, remember, notify }) {
     const local = Object.fromEntries(registration.localFields.map(field => [field.name, values[field.name]]));
     const next = { ...defaults(engine.fields), ...input, ...local };
     if (tool.slug === 'http-client') next.send = false;
-    const missingFile = registration.localFields.some(field =>
-      field.type === 'file' && field.required !== false && !next[field.name]?.length);
+    const missingFile = typeof engine.needsFile === 'function'
+      ? Boolean(engine.needsFile(next))
+      : registration.localFields.some(field =>
+          field.type === 'file' && field.required !== false && !next[field.name]?.length);
     if (registration.alwaysReview || missingFile) {
       setValues(next);
       setError('');
@@ -896,7 +898,7 @@ function EngineForm({ tool, engine, incoming, remember, notify }) {
     return process(next, signal);
   });
 
-  const action = engine.action || (/^(image-convert|audio-converter|video-converter)$/.test(tool.slug) ? 'Convert' : tool.slug === 'pdf-merge' ? 'Merge PDF' : tool.slug === 'pdf-split' ? 'Split PDF' : tool.slug === 'pdf-compress' || tool.slug === 'image-compress' ? 'Compress' : /generator|zip-create/.test(tool.slug) ? 'Generate' : 'Run again');
+  const action = engine.action || (/^(image-convert|audio-converter|video-converter|universal-audio-converter|universal-video-converter)$/.test(tool.slug) ? 'Convert' : tool.slug === 'pdf-merge' ? 'Merge PDF' : tool.slug === 'pdf-split' ? 'Split PDF' : tool.slug === 'pdf-compress' || tool.slug === 'image-compress' ? 'Compress' : /generator|zip-create/.test(tool.slug) ? 'Generate' : 'Run again');
 
   return <div className="workspace-grid">
     <form className="panel stack" onSubmit={run}>

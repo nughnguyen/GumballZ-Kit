@@ -1,4 +1,5 @@
 import { area, text, number, pick, flag, files, output, pretty, transform, utf, fromUtf, hex, b64, fromB64, bytes, secureRandom } from './common.js';
+import { tarBrowserTool } from './tar-archive.js';
 
 const requiredFile = values => {
   if (!values?.length) throw new Error('Choose a local file.');
@@ -223,6 +224,7 @@ const encodePart = value => {
 };
 export const filesSecurity = {
   ...archiveTools,
+  'tar-browser': tarBrowserTool,
   'password-generator': { fields: [number('length','Length',24,4,512,1),flag('upper','Uppercase letters',true),flag('lower','Lowercase letters',true),flag('digit','Digits',true),flag('symbol','Symbols',true)], run({ length,upper,lower,digit,symbol }) {
     const groups = ['ABCDEFGHIJKLMNOPQRSTUVWXYZ','abcdefghijklmnopqrstuvwxyz','0123456789','!@#$%^&*()-_+='].filter((_,i)=>[upper,lower,digit,symbol][i]);
     if (!groups.length || length < groups.length) throw new Error('Select character sets and enter a length that fits them.');
