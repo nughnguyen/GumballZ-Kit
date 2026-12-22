@@ -16,6 +16,8 @@ const loaders = {
   mediaAudioGroup4: () => import('./engines/media-audio-group4.js').then(module => module.mediaAudioGroup4),
   imageProGroup4: () => import('./engines/image-pro-group4.js').then(module => module.imageProGroup4),
   productivityCareerGroup5: () => import('./engines/productivity-career-group5.js').then(module => module.productivityCareerGroup5),
+  businessFinanceBatch1: () => import('./engines/business-finance-batch1.js').then(module => module.businessFinanceBatch1),
+  businessOpsBatch2: () => import('./engines/business-ops-batch2.js').then(module => module.businessOpsBatch2),
 };
 
 const categoryEngines = {
@@ -42,6 +44,16 @@ const specialCases = Object.fromEntries(Object.entries({
   mediaAudioGroup4: ['audio-id3-tag-editor','audio-loudness-meter','video-watermark','video-reverse-loop','video-contact-sheet'],
   imageProGroup4: ['image-collage-maker','passport-photo-sheet','image-lut-applier','image-tone-curves','image-dithering','image-steganography-blurhash'],
   productivityCareerGroup5: ['resume-cover-letter-builder','email-signature-generator','visual-diagram-builder','geojson-gpx-map-suite'],
+  businessFinanceBatch1: [
+    'cap-table-simulator','cash-flow-runway-planner','saas-unit-economics','mrr-waterfall',
+    'npv-irr-calculator','asset-depreciation-schedule','financial-ratio-analyzer','ar-aging-report',
+    'bank-reconciliation','budget-variance-analyzer','three-way-invoice-match',
+  ],
+  businessOpsBatch2: [
+    'sales-pipeline-forecast','ab-test-planner','pricing-tier-margin-modeler','inventory-reorder-planner',
+    'landed-cost-calculator','vendor-rfp-scoring-matrix','utilization-capacity-planner','sla-uptime-calculator',
+    'nps-csat-calculator','aba-routing-validator','commercial-invoice-generator',
+  ],
 }).flatMap(([engine, slugs]) => slugs.map(slug => [slug, engine])));
 
 const workspaces = {

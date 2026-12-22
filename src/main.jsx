@@ -335,7 +335,7 @@ function App() {
           : path === '/settings/' ? <SettingsPage nav={nav} theme={theme} setTheme={setTheme} collapsed={collapsed} setCollapsed={setCollapsed} recentEnabled={recentEnabled} setRecentEnabled={setRecentEnabled} keepCopies={keepCopies} setKeepCopies={setKeepCopies} history={history} setHistory={setHistory} favorites={favorites} setFavorites={setFavorites} recentTools={recentTools} setRecentTools={setRecentTools} onErase={eraseLocalData} notify={setMessage}/>
           : path === '/privacy/' ? <PrivacyPage nav={nav} onErase={eraseLocalData} notify={setMessage}/>
           : path === '/donate/' ? <DonatePage notify={setMessage}/>
-          : path === '/about/' ? <div className="shell narrow prose"><h1>{APP_NAME}</h1><p>An independent, MIT-licensed toolbox with {enabled} browser-local tools.</p><p><a href={SOURCE_URL} rel="noreferrer">Source and issue tracker</a></p>{import.meta.env.PROD && <p><a href={base + '/llms.txt'}>Guide for AI agents</a></p>}</div>
+          : path === '/about/' ? <div className="shell narrow prose"><h1>{APP_NAME}</h1><p>An independent, MIT-licensed toolbox with {enabled} browser-local tools.</p><p><a href={SOURCE_URL} rel="noreferrer">Source and issue tracker</a></p>{import.meta.env.PROD && <p><a href={base + '/llms.txt'}>Guide for AI agents (llms.txt)</a> · <a href={base + '/llms-full.txt'}>Full catalog (llms-full.txt)</a> · <a href={base + '/tools.json'}>JSON catalog</a></p>}</div>
           : <div className="shell"><h1>Page not found</h1><Link className="btn" nav={nav} to="/"><ArrowLeft size={16}/> Return home</Link></div>}
       </main>
     </div>

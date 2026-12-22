@@ -1,6 +1,42 @@
 // One entry per UTC day, newest first. Only list slugs on the day they were added.
 export const changelog = [
   {
+    date: '2026-12-21',
+    title: '22 New Business Finance, Sales, Ops & Print Tools + SEO/AEO Discovery Upgrade',
+    notes: [
+      'Added 11 browser-local Business Finance, Accounting & SaaS Core tools with full WebMCP support: Cap Table & Equity Dilution Simulator, 13-Week Cash Flow & Startup Runway Planner, SaaS Unit Economics Calculator, MRR & ARR Movement Waterfall, NPV/IRR & Discounted Payback Calculator, Fixed Asset Depreciation Schedule, Financial Statement Ratio Analyzer, Accounts Receivable (AR) Aging & DSO Report, Bank-to-Ledger Reconciliation Matcher, Budget vs. Actual Variance Analyzer, and PO/Receipt/Invoice Three-Way Matcher.',
+      'Added 11 browser-local Sales, E-commerce, Ops & Print tools with full WebMCP support: Weighted Sales Pipeline & Quota Coverage Forecaster, A/B Test Sample Size & Statistical Significance Calculator, SaaS & Product Pricing Tier Margin Modeler, Inventory Reorder Point / Safety Stock / EOQ Planner, Landed Cost & Import Duty Allocator, Vendor & RFP Weighted Scoring Matrix, Agency Utilization & Team Capacity Planner, SLA Uptime & Error Budget Calculator, NPS & CSAT Survey Calculator, US ABA Routing Number Validator, and Customs Commercial Invoice Generator (PDF + CSV).',
+      'Updated robots.txt to explicitly welcome major search and AI crawlers (GPTBot, OAI-SearchBot, ChatGPT-User, ClaudeBot, PerplexityBot, Google-Extended, Applebot-Extended, and others) while excluding local-only pages (/recent/, /favorites/, /settings/).',
+      'Enhanced sitemap.xml with lastmod dates, changefreq, priority, and entries for llms.txt, llms-full.txt, and tools.json.',
+      'Expanded llms.txt with FAQ and key privacy/WebMCP facts, and added full machine-readable catalogs at /llms-full.txt and /tools.json with <link rel="alternate"> discovery tags.',
+      'Upgraded pre-rendered static HTML and Schema.org JSON-LD (@graph with WebSite, Organization, SoftwareApplication, WebApplication, CollectionPage, ItemList, BreadcrumbList, and FAQPage) across all pages for search engines and AI answer engines.',
+    ],
+    tools: [
+      'cap-table-simulator',
+      'cash-flow-runway-planner',
+      'saas-unit-economics',
+      'mrr-waterfall',
+      'npv-irr-calculator',
+      'asset-depreciation-schedule',
+      'financial-ratio-analyzer',
+      'ar-aging-report',
+      'bank-reconciliation',
+      'budget-variance-analyzer',
+      'three-way-invoice-match',
+      'sales-pipeline-forecast',
+      'ab-test-planner',
+      'pricing-tier-margin-modeler',
+      'inventory-reorder-planner',
+      'landed-cost-calculator',
+      'vendor-rfp-scoring-matrix',
+      'utilization-capacity-planner',
+      'sla-uptime-calculator',
+      'nps-csat-calculator',
+      'aba-routing-validator',
+      'commercial-invoice-generator',
+    ],
+  },
+  {
     date: '2026-12-20',
     title: '55 New Browser-Local Tools across Security, Data/File Formats, PDF & Print, Media/Image, and Productivity',
     notes: [
