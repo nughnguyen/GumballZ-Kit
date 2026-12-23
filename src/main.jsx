@@ -219,25 +219,51 @@ function App() {
     if (keepTool && engine && (engine.fields?.some(field => field.type === 'file' || field.type === 'textarea') || engine.Component)) setInput(items);
     else setPending(items);
   }
+  function extractEventClipboardFiles(event) {
+    const items = Array.from(event.clipboardData?.items ?? []);
+    const fromItems = items
+      .filter(item => item.kind === 'file')
+      .map((item, index) => {
+        const file = item.getAsFile();
+        if (!file) return null;
+        if (file.name) return file;
+        const ext = file.type?.split('/')[1]?.replace(/[^a-z0-9]/gi, '') || 'bin';
+        return new File([file], `clipboard-${index + 1}.${ext}`, { type: file.type || 'application/octet-stream' });
+      })
+      .filter(Boolean);
+    if (fromItems.length) return fromItems;
+    return Array.from(event.clipboardData?.files ?? []);
+  }
+  async function readClipboardFiles(accept = '') {
+    const imageOnly = typeof accept === 'string' && accept.trim() !== '' && accept.split(',').every(t => t.trim().startsWith('image/') || /^\.(png|jpe?g|webp|gif|bmp|avif|svg|heic|heif|tiff?)$/i.test(t.trim()));
+    if (navigator.clipboard?.read) {
+      const items = await navigator.clipboard.read();
+      const files = [];
+      for (const [index, item] of items.entries()) {
+        const type = item.types.find(value => value.startsWith('image/'))
+          || (!imageOnly && item.types.find(value => value === 'application/pdf' || value === 'text/plain'));
+        if (type) {
+          const blob = await item.getType(type);
+          const ext = type.startsWith('image/') ? type.slice(6).replace(/\+.*$/, '')
+            : type === 'application/pdf' ? 'pdf'
+            : (/^\s*[\[{]/.test(await blob.text()) ? 'json' : 'txt');
+          files.push(new File([blob], `clipboard-${index + 1}.${ext}`, { type }));
+        }
+      }
+      if (files.length) return files;
+    }
+    if (!imageOnly && navigator.clipboard?.readText) {
+      const value = await navigator.clipboard.readText();
+      if (value) return [pastedFile(value)];
+    }
+    return [];
+  }
   async function paste() {
     try {
-      if (navigator.clipboard.read) {
-        const items = await navigator.clipboard.read();
-        const files = [];
-        for (const [index, item] of items.entries()) {
-          const type = item.types.find(value => value.startsWith('image/')) || item.types.find(value => value === 'text/plain');
-          if (type) {
-            const blob = await item.getType(type);
-            const ext = type.startsWith('image/') ? type.slice(6) : (/^\s*[\[{]/.test(await blob.text()) ? 'json' : 'txt');
-            files.push(new File([blob], `clipboard-${index + 1}.${ext}`, { type }));
-          }
-        }
-        if (files.length) { receive(files, true); return; }
-      }
-      const value = await navigator.clipboard.readText();
-      if (value) receive([pastedFile(value)], true);
+      const files = await readClipboardFiles();
+      if (files.length) receive(files, true);
       else setMessage('Clipboard is empty.');
-    } catch { setMessage('Use the paste shortcut or drop the file here.'); }
+    } catch { setMessage('Press Ctrl+V / Cmd+V to paste, or drag and drop the file here.'); }
   }
   function pastedFile(value) {
     const isJson = /^\s*[\[{]/.test(value);
@@ -252,11 +278,16 @@ function App() {
       if (event.key.toLowerCase() === 'o') { event.preventDefault(); picker.current?.click(); }
     }
     function onPaste(event) {
-      if (request !== null || event.target.closest?.('textarea,input,[contenteditable="true"]')) return;
-      const files = event.clipboardData?.files;
+      if (request !== null) return;
+      const files = extractEventClipboardFiles(event);
+      if (files.length) {
+        event.preventDefault();
+        receive(files, true);
+        return;
+      }
+      if (event.target.closest?.('textarea,input,[contenteditable="true"]')) return;
       const value = event.clipboardData?.getData('text/plain');
-      if (files?.length) receive(files, true);
-      else if (value) receive([pastedFile(value)], true);
+      if (value) receive([pastedFile(value)], true);
     }
     window.addEventListener('keydown', shortcuts);
     window.addEventListener('paste', onPaste);
@@ -271,7 +302,7 @@ function App() {
     onDragEnter={event => { if (!Array.from(event.dataTransfer.types).includes('Files')) return; event.preventDefault(); dropDepth.current++; setDragging(true); }}
     onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); }}
     onDragLeave={() => { if (dropDepth.current > 0) dropDepth.current--; if (!dropDepth.current) setDragging(false); }}
-    onDrop={event => { event.preventDefault(); dropDepth.current = 0; setDragging(false); receive(event.dataTransfer.files, true); }}>
+    onDrop={event => { event.preventDefault(); dropDepth.current = 0; setDragging(false); if (!event.nativeEvent?.__fieldHandled) receive(event.dataTransfer.files, true); }}>
     <a className="skip" href="#main">Skip to content</a>
     <input ref={picker} type="file" multiple hidden onChange={event => { receive(event.target.files, true); event.target.value = ''; }} />
     <aside className={'sidebar' + (mobileMenu ? ' mobile-open' : '')} aria-label="Sidebar">
@@ -904,7 +935,7 @@ function EngineForm({ tool, engine, incoming, remember, notify }) {
     <form className="panel stack" onSubmit={run}>
       <div className="section-title"><h2>Input</h2><button type="button" className="quiet" onClick={() => { abortRef.current?.abort(); lastRunSig.current = ''; setReviewNotice(false); setValues(defaults(engine.fields)); setResult(null); setError(''); }}>Reset</button></div>
       {reviewNotice && <WebMcpReview onCancel={() => setReviewNotice(false)}><p>Review the inputs, select any required files, then use the run button below.</p></WebMcpReview>}
-      {engine.fields.map(field => <Field key={field.name} field={field} value={values[field.name]}
+      {engine.fields.map(field => <Field key={field.name} field={field} value={values[field.name]} notify={notify}
         change={value => { lastChangeKind.current = field.type === 'file' || field.type === 'select' || field.type === 'checkbox' || field.type === 'color' ? 'immediate' : 'debounced'; setValues(current => ({ ...current, [field.name]: value })); if (field.type === 'file' && value.length) remember(value); }}/>
       )}
       <div className="form-actions" style={{ flexWrap: 'wrap' }}>
@@ -957,17 +988,73 @@ function ImageViewerResults({ files, notify }) {
   </section>;
 }
 
-function Field({ field, value, change }) {
+function Field({ field, value, change, notify }) {
+  const [dragOver, setDragOver] = useState(false);
   function reorder(from, to) {
     const next = [...value];
     [next[from], next[to]] = [next[to], next[from]];
     change(next);
   }
+  async function pasteIntoField(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const imageOnly = typeof field.accept === 'string' && field.accept.trim() !== '' && field.accept.split(',').every(t => t.trim().startsWith('image/') || /^\.(png|jpe?g|webp|gif|bmp|avif|svg|heic|heif|tiff?)$/i.test(t.trim()));
+    try {
+      const files = [];
+      if (navigator.clipboard?.read) {
+        const items = await navigator.clipboard.read();
+        for (const [index, item] of items.entries()) {
+          const type = item.types.find(v => v.startsWith('image/'))
+            || (!imageOnly && item.types.find(v => v === 'application/pdf' || v === 'text/plain'));
+          if (type) {
+            const blob = await item.getType(type);
+            const ext = type.startsWith('image/') ? type.slice(6).replace(/\+.*$/, '')
+              : type === 'application/pdf' ? 'pdf'
+              : (/^\s*[\[{]/.test(await blob.text()) ? 'json' : 'txt');
+            files.push(new File([blob], `clipboard-${index + 1}.${ext}`, { type }));
+          }
+        }
+      }
+      if (!files.length && !imageOnly && navigator.clipboard?.readText) {
+        const txt = await navigator.clipboard.readText();
+        if (txt) {
+          const isJson = /^\s*[\[{]/.test(txt);
+          files.push(new File([txt], isJson ? 'clipboard.json' : 'clipboard.txt', { type: isJson ? 'application/json' : 'text/plain' }));
+        }
+      }
+      if (files.length) {
+        change(field.multiple ? [...(value || []), ...files] : files.slice(0, 1));
+        notify?.(`Pasted ${files.length === 1 ? files[0].name : files.length + ' files'} from clipboard.`);
+      } else {
+        notify?.(imageOnly ? 'No image found in clipboard. Copy an image first or press Ctrl+V / Cmd+V.' : 'Clipboard is empty.');
+      }
+    } catch {
+      notify?.('Press Ctrl+V / Cmd+V to paste, or drag and drop a file here.');
+    }
+  }
   const props = { name: field.name, id: 'field-' + field.name, required: field.required };
   if (field.type === 'file') return <div className="field">
-    <label className="file-picker" htmlFor={props.id}><FolderOpen size={22}/><span>{field.label}</span><small>{field.multiple ? 'Select one or more files' : 'Select a local file'}</small>
-      <input {...props} required={false} type="file" accept={field.accept} multiple={field.multiple} webkitdirectory={field.directory ? '' : undefined} onChange={event => { change(Array.from(event.target.files)); event.target.value = ''; }}/>
-    </label>
+    <div
+      className={'file-picker' + (dragOver ? ' drag-over' : '')}
+      onDragEnter={event => { if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return; event.preventDefault(); setDragOver(true); }}
+      onDragOver={event => { if (!Array.from(event.dataTransfer?.types ?? []).includes('Files')) return; event.preventDefault(); setDragOver(true); }}
+      onDragLeave={event => { if (event.currentTarget.contains(event.relatedTarget)) return; setDragOver(false); }}
+      onDrop={event => {
+        event.preventDefault();
+        if (event.nativeEvent) event.nativeEvent.__fieldHandled = true;
+        setDragOver(false);
+        const dropped = Array.from(event.dataTransfer?.files ?? []);
+        if (!dropped.length) return;
+        change(field.multiple ? [...(value || []), ...dropped] : dropped.slice(0, 1));
+      }}>
+      <label className="file-picker-trigger" htmlFor={props.id}>
+        <FolderOpen size={22}/>
+        <span>{field.label}</span>
+        <small>{dragOver ? 'Drop to attach' : field.multiple ? 'Drop files, click to browse, or paste (Ctrl/Cmd+V)' : 'Drop a file, click to browse, or paste (Ctrl/Cmd+V)'}</small>
+        <input {...props} required={false} type="file" accept={field.accept} multiple={field.multiple} webkitdirectory={field.directory ? '' : undefined} onChange={event => { change(Array.from(event.target.files)); event.target.value = ''; }}/>
+      </label>
+      <button type="button" className="btn file-paste-btn" onClick={pasteIntoField}><Clipboard size={14}/> Paste from clipboard</button>
+    </div>
     {value?.length > 0 && <ul className="file-list">{value.map((file, index) => <li key={file.name + index}><File size={15}/><span>{file.name}</span><small>{bytes(file.size)}</small>
       {value.length > 1 && <div className="file-order">
         <button type="button" className="icon bare" disabled={index === 0} title="Move up" aria-label={'Move ' + file.name + ' up'} onClick={() => reorder(index, index - 1)}><ArrowUp size={14}/></button>

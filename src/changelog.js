@@ -1,6 +1,41 @@
 // One entry per UTC day, newest first. Only list slugs on the day they were added.
 export const changelog = [
   {
+    date: '2026-12-22',
+    title: '24 New Browser-Local Student Tools (Study, Exam Prep, Academic Writing, STEM & CS)',
+    notes: [
+      'Added direct per-field drag-and-drop dropzones, a "Paste from clipboard" button on every file/image picker, and improved Ctrl/Cmd+V image pasting (reading clipboardData.items even when a text or number field is focused).',
+      'Added 12 Everyday Student, Exam Prep & Academic Writing tools with full WebMCP support: Final Exam Grade Needed & Target GPA Forecaster, Class Attendance Forecaster, Exam Revision & Spaced Study Schedule Planner (.ics + CSV), Exam Time Allocation & Checkpoint Pacing Planner, Reading Load Planner, Blank Page Recall ("Blurting") Grader, Cloze Deletion Flashcard Generator (Anki TSV + CSV), Conflict-Free Weekly Class Timetable Builder (.ics), BibTeX/RIS/CSL-JSON Reference Manager & Converter, CSV to LaTeX booktabs Table Generator, Academic Writing Style Auditor, and Literature Review Synthesis Matrix.',
+      'Added 12 STEM, Lab Science & CS Core tools with full WebMCP support: Chemical Equation Balancer & Stoichiometry Calculator, 118-Element Periodic Table & Hydrated Molar Mass Explorer, Solution Molarity/Dilution/pH/Buffer Lab, Lab Measurement Uncertainty & Error Propagation Calculator, Significant Figures & Scientific Notation Calculator, Statistical Hypothesis Test & One-Way ANOVA Calculator, Confidence Interval & Bayes Theorem Calculator, Boolean Truth Table & Karnaugh Map (Quine-McCluskey) Simplifier, IEEE 754 Float32/64 & Two\'s Complement Inspector, DNA/RNA Translation & Punnett Square Lab, Triangle & Trigonometry Solver (including SSA ambiguous case), and Ohm\'s Law / Resistor Network / Color Code DC Circuit Solver.',
+    ],
+    tools: [
+      'final-grade-gpa-planner',
+      'class-attendance-calculator',
+      'exam-study-planner',
+      'exam-pacing-planner',
+      'reading-load-planner',
+      'blank-page-recall',
+      'cloze-flashcard-generator',
+      'weekly-class-timetable',
+      'bibtex-ris-toolkit',
+      'latex-table-generator',
+      'academic-style-checker',
+      'literature-review-matrix',
+      'chemical-equation-balancer',
+      'molar-mass-periodic-explorer',
+      'solution-dilution-ph-lab',
+      'uncertainty-propagation',
+      'significant-figures-calculator',
+      'hypothesis-test-calculator',
+      'confidence-interval-calculator',
+      'truth-table-kmap',
+      'ieee754-binary-inspector',
+      'dna-rna-punnett-toolkit',
+      'trig-triangle-solver',
+      'dc-circuit-ohms-law',
+    ],
+  },
+  {
     date: '2026-12-21',
     title: '22 New Business Finance, Sales, Ops & Print Tools + SEO/AEO Discovery Upgrade',
     notes: [

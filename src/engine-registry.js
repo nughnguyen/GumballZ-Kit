@@ -18,6 +18,8 @@ const loaders = {
   productivityCareerGroup5: () => import('./engines/productivity-career-group5.js').then(module => module.productivityCareerGroup5),
   businessFinanceBatch1: () => import('./engines/business-finance-batch1.js').then(module => module.businessFinanceBatch1),
   businessOpsBatch2: () => import('./engines/business-ops-batch2.js').then(module => module.businessOpsBatch2),
+  studentStudyWriting: () => import('./engines/student-study-writing.js').then(module => module.studentStudyWriting),
+  studentStemCs: () => import('./engines/student-stem-cs.js').then(module => module.studentStemCs),
 };
 
 const categoryEngines = {
@@ -53,6 +55,16 @@ const specialCases = Object.fromEntries(Object.entries({
     'sales-pipeline-forecast','ab-test-planner','pricing-tier-margin-modeler','inventory-reorder-planner',
     'landed-cost-calculator','vendor-rfp-scoring-matrix','utilization-capacity-planner','sla-uptime-calculator',
     'nps-csat-calculator','aba-routing-validator','commercial-invoice-generator',
+  ],
+  studentStudyWriting: [
+    'final-grade-gpa-planner','class-attendance-calculator','exam-study-planner','exam-pacing-planner',
+    'reading-load-planner','blank-page-recall','cloze-flashcard-generator','weekly-class-timetable',
+    'bibtex-ris-toolkit','latex-table-generator','academic-style-checker','literature-review-matrix',
+  ],
+  studentStemCs: [
+    'chemical-equation-balancer','molar-mass-periodic-explorer','solution-dilution-ph-lab','uncertainty-propagation',
+    'significant-figures-calculator','hypothesis-test-calculator','confidence-interval-calculator','truth-table-kmap',
+    'ieee754-binary-inspector','dna-rna-punnett-toolkit','trig-triangle-solver','dc-circuit-ohms-law',
   ],
 }).flatMap(([engine, slugs]) => slugs.map(slug => [slug, engine])));
 

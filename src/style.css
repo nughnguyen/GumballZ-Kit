@@ -186,10 +186,13 @@ input[type='color'] { min-height: 39px; padding: 3px; width: 100%; }
 textarea { resize: vertical; font: 400 .82rem/1.55 var(--mono); width: 100%; }
 .check { display: flex; align-items: center; gap: 8px; font-size: .84rem; font-weight: 700; }
 input[type='checkbox'] { accent-color: var(--accent, var(--yellow)); width: 16px; height: 16px; }
-.file-picker { display: grid; gap: 5px; justify-items: center; border: 1px dashed var(--ink); border-radius: 6px; background: var(--input); padding: 15px 9px 10px; }
+.file-picker { display: grid; gap: 8px; justify-items: center; border: 1px dashed var(--ink); border-radius: 6px; background: var(--input); padding: 14px 10px 12px; transition: border-color .15s ease, background-color .15s ease; }
+.file-picker.drag-over { border-color: var(--accent, var(--yellow)); border-style: solid; background: color-mix(in srgb, var(--accent, var(--yellow)) 10%, var(--input)); }
 .file-picker:focus-within { outline: 2px solid var(--outline); }
+.file-picker-trigger { display: grid; gap: 5px; justify-items: center; text-align: center; cursor: pointer; width: 100%; }
 .file-picker input { padding: 3px; border: 0; max-width: 100%; }
 .file-picker small { font-weight: 400; color: var(--muted); }
+.file-paste-btn { font-size: .78rem; padding: 5px 10px; }
 .file-list { display: grid; gap: 5px; }
 .file-list li { padding: 3px 4px 3px 9px; }
 .file-list svg { flex: 0 0 auto; }
